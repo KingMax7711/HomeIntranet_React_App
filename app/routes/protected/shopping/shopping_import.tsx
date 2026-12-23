@@ -1,3 +1,4 @@
+import { resolveCategory, importLineKey, importMatch, normalizeSearchText } from "~/tools/catalogSearch";
 import axios from "axios";
 import { useEffect, useMemo, useState } from "react";
 import { apiClient } from "~/api/apiClient";
@@ -57,31 +58,7 @@ const endpointRegisterArticle = "/shopping_list_globals/register_article";
 const MAX_IMPORT_CHARACTERS = 20000;
 const MAX_IMPORT_ITEMS = 200;
 
-const normalize = (value: string) =>
-    value
-        .trim()
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "");
 const safeTrim = (value: unknown) => (typeof value === "string" ? value.trim() : "");
-
-const normalizeForMatch = (value: string) => {
-    const singularized = value
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/\p{Diacritic}/gu, "")
-        .replace(/[’']/g, " ")
-        .replace(/[^a-z0-9]+/g, " ")
-        .split(" ")
-        .filter(Boolean)
-        .map((token) => {
-            if (token.length > 3 && token.endsWith("s")) return token.slice(0, -1);
-            if (token.length > 4 && token.endsWith("x")) return token.slice(0, -1);
-            return token;
-        });
-
-    return singularized.join(" ").trim();
-};
 
 const cleanImportedLine = (line: string) => {
     let cleaned = line.trim();
@@ -99,17 +76,8 @@ const cleanImportedLine = (line: string) => {
     return cleaned;
 };
 
-const normalizeForHint = (value: string) =>
-    value
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/\p{Diacritic}/gu, "")
-        .replace(/[^a-z0-9\s]+/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
-
 const inferItemHints = (line: string) => {
-    const normalized = normalizeForHint(line);
+    const normalized = normalizeSearchText(line);
     return {
         inferredNeedCoupons: /\bbon(s)?\b/.test(normalized),
         inferredInPromotion: /\bcatalogue\b|\bpromotion\b|\bpromo\b/.test(normalized),
@@ -126,85 +94,12 @@ const extractArticleCommentFromLine = (line: string) => {
         .filter(Boolean);
 
     const metadata = segments.slice(1).filter((segment) => {
-        const normalized = normalizeForHint(segment);
+        const normalized = normalizeSearchText(segment);
         return /^(catalogue|bon)\b/.test(normalized);
     });
 
     return metadata.join(" • ");
 };
-
-const buildBigrams = (text: string) => {
-    if (text.length < 2) return [text];
-    const arr: string[] = [];
-    for (let index = 0; index < text.length - 1; index += 1) {
-        arr.push(text.slice(index, index + 2));
-    }
-    return arr;
-};
-
-const diceCoefficient = (left: string, right: string) => {
-    if (!left || !right) return 0;
-    if (left === right) return 1;
-
-    const leftBigrams = buildBigrams(left);
-    const rightBigrams = buildBigrams(right);
-    const rightCounts = new Map<string, number>();
-
-    rightBigrams.forEach((gram) => {
-        rightCounts.set(gram, (rightCounts.get(gram) ?? 0) + 1);
-    });
-
-    let common = 0;
-    leftBigrams.forEach((gram) => {
-        const count = rightCounts.get(gram) ?? 0;
-        if (count > 0) {
-            common += 1;
-            rightCounts.set(gram, count - 1);
-        }
-    });
-
-    return (2 * common) / (leftBigrams.length + rightBigrams.length);
-};
-
-const scoreMatch = (leftNormalized: string, rightNormalized: string) => {
-    if (!leftNormalized || !rightNormalized) return 0;
-    if (leftNormalized === rightNormalized) return 1;
-
-    const leftCompact = leftNormalized.replace(/\s+/g, "");
-    const rightCompact = rightNormalized.replace(/\s+/g, "");
-
-    let containsScore = 0;
-    if (rightCompact.includes(leftCompact) || leftCompact.includes(rightCompact)) {
-        containsScore =
-            Math.min(leftCompact.length, rightCompact.length) /
-            Math.max(leftCompact.length, rightCompact.length);
-    }
-
-    const leftTokens = new Set(leftNormalized.split(" ").filter(Boolean));
-    const rightTokens = new Set(rightNormalized.split(" ").filter(Boolean));
-
-    let commonTokens = 0;
-    leftTokens.forEach((token) => {
-        if (rightTokens.has(token)) commonTokens += 1;
-    });
-
-    const tokenScore =
-        commonTokens / Math.max(1, Math.max(leftTokens.size, rightTokens.size));
-    const diceScore = diceCoefficient(leftCompact, rightCompact);
-
-    const leftFirst = leftNormalized.split(" ")[0] ?? "";
-    const rightFirst = rightNormalized.split(" ")[0] ?? "";
-    const firstTokenBonus = leftFirst && leftFirst === rightFirst ? 0.08 : 0;
-
-    return Math.min(
-        1,
-        Math.max(tokenScore, diceScore * 0.92, containsScore * 0.9) + firstTokenBonus,
-    );
-};
-
-const getAutoMatchThreshold = (tokenCount: number) => (tokenCount <= 1 ? 0.84 : 0.72);
-
-const getSuggestionThreshold = (tokenCount: number) => (tokenCount <= 1 ? 0.62 : 0.48);
 
 const getValidProductId = (product: ProductLite | null) => {
     if (!product) return null;
@@ -221,7 +116,7 @@ const parseImportText = (input: string) => {
         const cleanedName = cleanImportedLine(rawLine);
         if (!cleanedName) return;
 
-        const key = normalizeForMatch(cleanedName);
+        const key = importLineKey(cleanedName);
         if (!key || seen.has(key)) return;
 
         seen.add(key);
@@ -297,54 +192,6 @@ export default function ShoppingImport() {
 
         return () => controller.abort();
     }, [refetchData]);
-
-    const findBestProduct = (normalizedName: string) => {
-        let bestProduct: ProductLite | null = null;
-        let bestScore = 0;
-
-        products.forEach((product) => {
-            const candidate = normalizeForMatch(product.name ?? "");
-            if (!candidate) return;
-
-            const score = scoreMatch(normalizedName, candidate);
-            if (score > bestScore) {
-                bestScore = score;
-                bestProduct = product;
-            }
-        });
-
-        const tokenCount = normalizedName.split(" ").filter(Boolean).length;
-        const autoThreshold = getAutoMatchThreshold(tokenCount);
-        const suggestionThreshold = getSuggestionThreshold(tokenCount);
-
-        if (bestScore >= autoThreshold) {
-            return {
-                product: bestProduct,
-                matchOrigin: "auto" as const,
-                score: bestScore,
-                suggestedProduct: null,
-                suggestionScore: 0,
-            };
-        }
-
-        if (bestScore >= suggestionThreshold) {
-            return {
-                product: null,
-                matchOrigin: "none" as const,
-                score: bestScore,
-                suggestedProduct: bestProduct,
-                suggestionScore: bestScore,
-            };
-        }
-
-        return {
-            product: null,
-            matchOrigin: "none" as const,
-            score: bestScore,
-            suggestedProduct: null,
-            suggestionScore: 0,
-        };
-    };
 
     const updateDraft = <K extends keyof ImportedItem["draft"]>(
         itemId: number,
@@ -422,16 +269,7 @@ export default function ShoppingImport() {
         setPendingByItemId((current) => ({ ...current, [item.id]: "catalog" }));
 
         const categoryTrim = safeTrim(item.draft.categoryName);
-        const resolvedCategory = categoryTrim
-            ? categories.find(
-                  (category) => normalize(category.name) === normalize(categoryTrim),
-              )
-            : undefined;
-        const categoryPayload = categoryTrim
-            ? resolvedCategory
-                ? resolvedCategory.id
-                : { name: categoryTrim }
-            : null;
+        const categoryPayload = resolveCategory(categories, categoryTrim);
 
         const payload: Record<string, unknown> = {
             name,
@@ -523,16 +361,7 @@ export default function ShoppingImport() {
         setPendingByItemId((current) => ({ ...current, [item.id]: "list" }));
 
         const categoryTrim = safeTrim(item.draft.categoryName);
-        const resolvedCategory = categoryTrim
-            ? categories.find(
-                  (category) => normalize(category.name) === normalize(categoryTrim),
-              )
-            : undefined;
-        const categoryPayload = categoryTrim
-            ? resolvedCategory
-                ? resolvedCategory.id
-                : { name: categoryTrim }
-            : null;
+        const categoryPayload = resolveCategory(categories, categoryTrim);
 
         const parsedDefaultPrice = Number(item.draft.defaultPrice);
 
@@ -610,9 +439,9 @@ export default function ShoppingImport() {
         }
 
         const nextItems: ImportedItem[] = parsedLines.map((entry, index) => {
-            const normalizedName = normalizeForMatch(entry.cleanedName);
+            const normalizedName = normalizeSearchText(entry.cleanedName);
             const { product, matchOrigin, score, suggestedProduct, suggestionScore } =
-                findBestProduct(normalizedName);
+                importMatch(products, normalizedName);
 
             return {
                 id: Date.now() + index,

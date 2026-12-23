@@ -1,3 +1,4 @@
+import { searchCatalog } from "~/tools/catalogSearch";
 import type { Route } from "./+types/shopping_productsRecurrences";
 import type {
     ShoppingRecurrenceDetailled,
@@ -93,17 +94,10 @@ export default function ShoppingProductsRecurrences() {
     );
 
     const filteredRecurrences = useMemo(() => {
-        const q = searchQuery.trim().toLowerCase();
         const list = Array.isArray(recurrences) ? [...recurrences] : [];
         list.sort((a, b) => a.product_name.localeCompare(b.product_name));
 
-        if (!q) return list;
-
-        return list.filter((recurrence) => {
-            const productName = recurrence.product_name?.toLowerCase() ?? "";
-            const houseName = recurrence.house_name?.toLowerCase() ?? "";
-            return productName.includes(q) || houseName.includes(q);
-        });
+        return searchCatalog(list, searchQuery, item => [item.product_name ?? "", item.house_name ?? ""]);
     }, [recurrences, searchQuery]);
 
     const handleOpenAdd = () => openDialogAtTop(addDialogRef.current);

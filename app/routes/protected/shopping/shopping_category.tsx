@@ -1,3 +1,4 @@
+import { searchCatalog } from "~/tools/catalogSearch";
 import type { Route } from "./+types/shopping_category";
 import axios from "axios";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -128,11 +129,7 @@ export default function ShoppingCategory() {
     }, [categories]);
 
     const filteredCategories = useMemo(() => {
-        const q = searchQuery.trim().toLowerCase();
-        if (!q) return sortedCategories;
-        return sortedCategories.filter((category) =>
-            (category.name ?? "").toLowerCase().includes(q),
-        );
+        return searchCatalog(sortedCategories, searchQuery, item => item.name ?? "");
     }, [sortedCategories, searchQuery]);
 
     return (

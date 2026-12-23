@@ -1,3 +1,4 @@
+import { searchProducts } from "~/tools/catalogSearch";
 import type { Route } from "./+types/shopping_products";
 import axios from "axios";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -172,9 +173,7 @@ export default function ShoppingProducts() {
     }, [products, categories]);
 
     const filteredProducts = useMemo(() => {
-        const q = searchQuery.trim().toLowerCase();
-        if (!q) return sortedProducts;
-        return sortedProducts.filter((p) => (p.name ?? "").toLowerCase().includes(q));
+        return searchProducts(sortedProducts, searchQuery);
     }, [sortedProducts, searchQuery]);
 
     return (
@@ -187,7 +186,7 @@ export default function ShoppingProducts() {
                         <input
                             type="search"
                             className="hidden md:block input input-bordered w-1/4"
-                            placeholder="Rechercher un produit par nom…"
+                            placeholder="Nom ou catégorie…"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                         />
@@ -206,7 +205,7 @@ export default function ShoppingProducts() {
                             <input
                                 type="search"
                                 className="input input-bordered input-sm w-full"
-                                placeholder="Rechercher un produit par nom…"
+                                placeholder="Nom ou catégorie…"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                             />

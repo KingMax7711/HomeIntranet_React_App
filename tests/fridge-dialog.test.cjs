@@ -15,7 +15,7 @@ function component(name, exportName = "default") {
     const output = {};
     const load = id => {
         if (id === "~/api/apiClient") return {};
-        if (id === "~/tools/catalogSearch") return { smartNameSearch: () => [] };
+        if (id === "~/tools/catalogSearch") return require("./load-search.cjs");
         if (id === "~/tools/formater") return { capitalizeAllWords: x => x, capitalizeFirstLetter: x => x, formatDate: x => x };
         return require(id);
     };

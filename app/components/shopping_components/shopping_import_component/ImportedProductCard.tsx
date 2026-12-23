@@ -1,3 +1,4 @@
+import { smartNameSearch } from "~/tools/catalogSearch";
 import { useMemo, useState } from "react";
 import {
     capitalizeAllWords,
@@ -19,12 +20,6 @@ type CategoryLite = {
     name: string;
 };
 
-const normalize = (value: string) =>
-    value
-        .trim()
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "");
 const safeTrim = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
 export type ImportedItemView = {
@@ -95,14 +90,7 @@ export default function ImportedProductCard({
     const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
 
     const filteredCategories = useMemo(() => {
-        const query = normalize(item.draft.categoryName ?? "");
-        if (!query) return [];
-
-        const list = categories.filter((category) =>
-            normalize(category.name).includes(query),
-        );
-        list.sort((a, b) => a.name.localeCompare(b.name));
-        return list.slice(0, 8);
+        return smartNameSearch(categories, item.draft.categoryName ?? "");
     }, [categories, item.draft.categoryName]);
 
     const productBadgeLabel = isMatched ? "Existant" : "Nouveau";
