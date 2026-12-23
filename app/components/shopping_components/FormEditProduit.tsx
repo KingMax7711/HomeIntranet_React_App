@@ -1,3 +1,4 @@
+import { resolveCategory, smartNameSearch } from "~/tools/catalogSearch";
 import axios from "axios";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -24,12 +25,6 @@ type FormValues = {
     fridgeProduct: boolean;
 };
 
-const normalize = (s: string) =>
-    s
-        .trim()
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "");
 const safeTrim = (s: unknown) => (typeof s === "string" ? s.trim() : "");
 
 const endpointUpdateProduct = "/shopping_list_globals/update_product_custom";
@@ -91,11 +86,7 @@ export default function FormEditProduit({ product, categories, onDone }: Props) 
 
     const categoryName = watch("categoryName");
     const filteredCategories = useMemo(() => {
-        const q = normalize(categoryName ?? "");
-        if (!q) return [];
-        const list = categories.filter((c) => normalize(c.name).includes(q));
-        list.sort((a, b) => a.name.localeCompare(b.name));
-        return list.slice(0, 8);
+        return smartNameSearch(categories, categoryName ?? "");
     }, [categories, categoryName]);
 
     const onSubmit = handleSubmit(async (values) => {
@@ -109,14 +100,7 @@ export default function FormEditProduit({ product, categories, onDone }: Props) 
         }
 
         const categoryTrim = safeTrim(values.categoryName);
-        const resolvedCategory = categoryTrim
-            ? categories.find((c) => normalize(c.name) === normalize(categoryTrim))
-            : null;
-        const categoryPayload = categoryTrim
-            ? resolvedCategory
-                ? resolvedCategory.id
-                : { name: categoryTrim }
-            : null;
+        const categoryPayload = resolveCategory(categories, categoryTrim);
 
         const payload: Record<string, unknown> = {
             id: product.id,

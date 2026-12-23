@@ -6,7 +6,7 @@ const { outputText } = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 });
 const inventory = {};
-new Function("exports", outputText)(inventory);
+new Function("exports", "require", outputText)(inventory, () => require("./load-search.cjs"));
 const { calendarDay, inventoryGroups } = inventory;
 const lot = (id, expiration_date, product_id = 1) => ({
     id, expiration_date, product_id, product_name: "Œufs frais", tracking_mode: "unit",

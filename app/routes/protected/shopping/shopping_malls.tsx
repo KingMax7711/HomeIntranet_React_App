@@ -1,3 +1,4 @@
+import { searchCatalog } from "~/tools/catalogSearch";
 import axios from "axios";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiClient } from "~/api/apiClient";
@@ -104,9 +105,7 @@ export default function ShoppingMalls() {
     }, [malls]);
 
     const filteredMalls = useMemo(() => {
-        const q = searchQuery.trim().toLowerCase();
-        if (!q) return sortedMalls;
-        return sortedMalls.filter((m) => (m.name ?? "").toLowerCase().includes(q));
+        return searchCatalog(sortedMalls, searchQuery, item => item.name ?? "");
     }, [sortedMalls, searchQuery]);
 
     return (

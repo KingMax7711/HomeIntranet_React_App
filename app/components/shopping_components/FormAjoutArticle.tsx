@@ -3,7 +3,7 @@ import axios from "axios";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useShoppingListStore } from "~/stores/shopping_list";
-import { normalizeSearchText, smartNameSearch } from "~/tools/catalogSearch";
+import { normalizeSearchText, resolveCategory, searchProducts, smartNameSearch } from "~/tools/catalogSearch";
 import {
     capitalizeFirstLetter,
     capitalizeAllWords,
@@ -145,16 +145,12 @@ export default function FormAjoutArticle() {
     };
 
     const filteredProducts = useMemo(() => {
-        return smartNameSearch(products, productQuery ?? "", {
-            limit: 10,
-            minScore: 0.32,
-        });
+        return searchProducts(products, productQuery ?? "", 10);
     }, [products, productQuery]);
 
     const filteredCategories = useMemo(() => {
         return smartNameSearch(categories, categoryName ?? "", {
             limit: 10,
-            minScore: 0.32,
         });
     }, [categories, categoryName]);
 
@@ -184,14 +180,7 @@ export default function FormAjoutArticle() {
         }
 
         const categoryTrim = safeTrim(values.categoryName);
-        const resolvedCategory = categoryTrim
-            ? categories.find((c) => normalize(c.name) === normalize(categoryTrim))
-            : undefined;
-        const categoryPayload = categoryTrim
-            ? resolvedCategory
-                ? resolvedCategory.id
-                : { name: categoryTrim }
-            : null;
+        const categoryPayload = resolveCategory(categories, categoryTrim);
 
         const productPayload = selectedProduct
             ? selectedProduct.id
@@ -347,6 +336,7 @@ export default function FormAjoutArticle() {
                                                     >
                                                         <span className="font-medium">
                                                             {p.name}
+                                                            {p.category && <span className="block text-xs font-normal opacity-70">{p.category}</span>}
                                                         </span>
                                                     </button>
                                                 </li>

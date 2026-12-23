@@ -1,3 +1,4 @@
+import { searchCatalog } from "../../tools/catalogSearch";
 import type { FridgeItemLite, FridgeRecap } from "~/types/fridges";
 
 export type Category = "soon" | "expired" | "stock" | "undated";
@@ -29,24 +30,20 @@ export function category(date: string | null, today: number): Category {
     return days < 0 ? "expired" : days <= 3 ? "soon" : "stock";
 }
 
-const normalize = (text: string) =>
-    text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("œ", "oe").trim();
-
 export function inventoryGroups(
     fridges: (FridgeRecap & { items: FridgeItemLite[] })[],
     selected: number | null,
     query: string,
     today: number,
 ) {
-    const term = normalize(query);
-    return fridges
+    const groups = fridges
         .filter((f) => selected === null || f.fridge_id === selected)
         .flatMap((fridge) =>
             groupLots(fridge.items)
-                .filter(([first]) => normalize(first.product_name).includes(term))
                 .map((lots) => ({ fridge, lots, category: category(lots[0].expiration_date, today) })),
         )
         .sort((a, b) => byDate(a.lots[0], b.lots[0]));
+    return searchCatalog(groups, query, group => group.lots[0].product_name);
 }
 
 const byDate = (a: FridgeItemLite, b: FridgeItemLite) =>

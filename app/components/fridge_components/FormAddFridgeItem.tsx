@@ -2,7 +2,7 @@ import axios from "axios";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { apiClient } from "~/api/apiClient";
-import { smartNameSearch } from "~/tools/catalogSearch";
+import { searchProducts } from "~/tools/catalogSearch";
 import { capitalizeAllWords, capitalizeFirstLetter } from "~/tools/formater";
 import type { FridgeRecap } from "~/types/fridges";
 
@@ -162,10 +162,7 @@ export default function FormAddFridgeItem({ fridges, onCreated, onCloseRequested
     }, [productId, defaultValues, fridges, setValue]);
 
     const filteredProducts = useMemo(() => {
-        return smartNameSearch(products, productQuery ?? "", {
-            limit: 10,
-            minScore: 0.32,
-        });
+        return searchProducts(products, productQuery ?? "", 10);
     }, [products, productQuery]);
 
     const bumpQuantity = (delta: number) => {
@@ -337,7 +334,10 @@ export default function FormAddFridgeItem({ fridges, onCreated, onCloseRequested
                                                         setProductMenuOpen(false);
                                                     }}
                                                 >
-                                                    <span className="font-medium">{product.name}</span>
+                                                    <span className="font-medium">
+                                                        {product.name}
+                                                        {product.category && <span className="block text-xs font-normal opacity-70">{product.category}</span>}
+                                                    </span>
                                                 </button>
                                             </li>
                                         ))

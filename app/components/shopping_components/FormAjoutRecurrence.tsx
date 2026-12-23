@@ -1,3 +1,4 @@
+import { foldText as normalize, searchProducts } from "~/tools/catalogSearch";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { capitalizeAllWords, capitalizeFirstLetter } from "~/tools/formater";
@@ -14,12 +15,6 @@ type FormValues = {
     productQuery: string;
 };
 
-const normalize = (s: string) =>
-    s
-        .trim()
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "");
 const safeTrim = (s: unknown) => (typeof s === "string" ? s.trim() : "");
 
 export default function FormAjoutRecurrence({
@@ -83,14 +78,8 @@ export default function FormAjoutRecurrence({
     const productQuery = watch("productQuery");
 
     const filteredProducts = useMemo(() => {
-        const q = normalize(productQuery ?? "");
-        if (!q) return availableProducts.slice(0, 3);
-
-        const list = availableProducts.filter((product) =>
-            normalize(product.name).includes(q),
-        );
-        list.sort((a, b) => a.name.localeCompare(b.name));
-        return list.slice(0, 3);
+        const query = productQuery?.trim() ?? "";
+        return query ? searchProducts(availableProducts, query, 3) : availableProducts.slice(0, 3);
     }, [availableProducts, productQuery]);
 
     const submit = handleSubmit(async () => {
