@@ -4,6 +4,7 @@ import type { FridgeItemLite } from "~/types/fridges";
 import { formatDate, capitalizeAllWords } from "~/tools/formater";
 
 type FormValues = {
+    mode: "unit" | "visual";
     quantity: number;
     expirationDate: string;
     comment: string;
@@ -27,6 +28,7 @@ export default function FormEditFridgeItem({ item, onSubmit }: Props) {
 
     const defaultValues = useMemo<FormValues>(() => {
         return {
+            mode: item?.tracking_mode ?? "unit",
             quantity: item?.quantity ?? 1,
             expirationDate: toDateInputValue(item?.expiration_date ?? null),
             comment: item?.comment ?? "",
@@ -57,9 +59,8 @@ export default function FormEditFridgeItem({ item, onSubmit }: Props) {
 
     const bumpQuantity = (delta: number) => {
         const current = getValues("quantity");
-        const safeCurrent =
-            typeof current === "number" && !Number.isNaN(current) ? current : 1;
-        const next = Math.max(0, Math.trunc(safeCurrent + delta));
+        const safeCurrent = typeof current === "number" && !Number.isNaN(current) ? current : 1;
+        const next = Math.max(1, Math.trunc(safeCurrent + delta));
         setValue("quantity", next, { shouldDirty: true, shouldValidate: true });
     };
 
@@ -69,6 +70,7 @@ export default function FormEditFridgeItem({ item, onSubmit }: Props) {
         try {
             await onSubmit({
                 quantity: values.quantity,
+                mode: values.mode,
                 expirationDate: values.expirationDate,
                 comment: values.comment,
             });
@@ -91,38 +93,45 @@ export default function FormEditFridgeItem({ item, onSubmit }: Props) {
         : "Aucune date de péremption";
 
     return (
-        <form ref={formRef} onSubmit={onFormSubmit} className="flex flex-col gap-4 mt-1">
-            <div className="bg-base-200 border border-base-300 rounded-box p-3 sm:p-4">
+        <form
+            aria-busy={isSubmitting}
+            ref={formRef}
+            onSubmit={onFormSubmit}
+            className="flex flex-col gap-4 mt-1"
+        >
+            <div className="bg-base-100 border border-base-content/10 shadow-sm rounded-2xl p-3 sm:p-4">
                 <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                        <div className="text-lg font-semibold truncate">
-                            {productName}
-                        </div>
-                        <div className="text-sm opacity-70 truncate">
-                            Ajouté le {addedDateLabel}
-                        </div>
+                        <div className="text-lg font-semibold truncate">{productName}</div>
+                        <div className="text-sm opacity-70 truncate">Ajouté le {addedDateLabel}</div>
                     </div>
                 </div>
-                <div className="mt-3 text-sm opacity-80">
-                    Péremption actuelle : {expirationLabel}
-                </div>
+                <div className="mt-3 text-sm opacity-80">Péremption actuelle : {expirationLabel}</div>
             </div>
 
-            <div className="bg-base-200 border border-base-300 rounded-box p-3 sm:p-4">
-                <h4 className="font-semibold">Modification</h4>
+            <div className="bg-base-100 border border-base-content/10 shadow-sm rounded-2xl p-3 sm:p-4">
+                <h4 className="font-semibold">Détails du lot</h4>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+                    <label className="form-control">
+                        <span className="label">Suivi du lot</span>
+                        <select className="select select-bordered w-full" {...register("mode")}>
+                            <option value="unit">À l’unité</option>
+                            <option value="visual">À l’œil</option>
+                        </select>
+                    </label>
                     <div className="form-control">
-                        <label className="label">
+                        <label htmlFor="fridge-Edit-2" className="label">
                             <span className="label-text">Quantité</span>
                         </label>
                         <div className="flex items-stretch gap-2">
                             <input
+                                id="fridge-Edit-2"
                                 type="number"
                                 inputMode="numeric"
                                 min={0}
                                 step={1}
-                                className={`input input-bordered flex-1 ${errors.quantity ? "input-error" : ""}`}
+                                className={`input input-bordered min-w-0 w-0 flex-1 ${errors.quantity ? "input-error" : ""}`}
                                 {...register("quantity", {
                                     valueAsNumber: true,
                                     required: "La quantité est requise",
@@ -152,17 +161,16 @@ export default function FormEditFridgeItem({ item, onSubmit }: Props) {
                             </div>
                         </div>
                         {errors.quantity ? (
-                            <p className="text-sm text-error mt-1">
-                                {String(errors.quantity.message)}
-                            </p>
+                            <p className="text-sm text-error mt-1">{String(errors.quantity.message)}</p>
                         ) : null}
                     </div>
 
                     <div className="form-control">
-                        <label className="label">
+                        <label htmlFor="fridge-Edit-3" className="label">
                             <span className="label-text">Date de péremption</span>
                         </label>
                         <input
+                            id="fridge-Edit-3"
                             type="date"
                             className={`input input-bordered ${errors.expirationDate ? "input-error" : ""}`}
                             {...register("expirationDate", {
@@ -175,30 +183,25 @@ export default function FormEditFridgeItem({ item, onSubmit }: Props) {
                             })}
                         />
                         {errors.expirationDate ? (
-                            <p className="text-sm text-error mt-1">
-                                {String(errors.expirationDate.message)}
-                            </p>
+                            <p className="text-sm text-error mt-1">{String(errors.expirationDate.message)}</p>
                         ) : null}
                     </div>
 
                     <div className="form-control">
-                        <label className="label">
+                        <label htmlFor="fridge-Edit-4" className="label">
                             <span className="label-text">Commentaire</span>
                         </label>
                         <textarea
-                            className={`textarea textarea-bordered min-h-28 ${errors.comment ? "textarea-error" : ""}`}
+                            id="fridge-Edit-4"
+                            className={`textarea textarea-bordered min-h-20 ${errors.comment ? "textarea-error" : ""}`}
                             placeholder="Ajouter un commentaire..."
                             {...register("comment", {
                                 setValueAs: (value) =>
-                                    typeof value === "string" && value.trim().length > 0
-                                        ? value.trim()
-                                        : "",
+                                    typeof value === "string" && value.trim().length > 0 ? value.trim() : "",
                             })}
                         />
                         {errors.comment ? (
-                            <p className="text-sm text-error mt-1">
-                                {String(errors.comment.message)}
-                            </p>
+                            <p className="text-sm text-error mt-1">{String(errors.comment.message)}</p>
                         ) : null}
                     </div>
                 </div>
@@ -210,22 +213,17 @@ export default function FormEditFridgeItem({ item, onSubmit }: Props) {
                 </div>
             ) : null}
 
-            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3">
-                {isSubmitting ? (
-                    <span className="loading loading-spinner loading-sm" />
-                ) : null}
+            <div className="sticky bottom-0 py-2 bg-base-200 flex flex-wrap items-center justify-end gap-2">
+                {isSubmitting ? <span className="loading loading-spinner loading-sm" /> : null}
                 <button
                     type="button"
-                    className="btn btn-ghost w-full sm:w-auto"
+                    className="btn btn-ghost flex-1"
+                    disabled={isSubmitting}
                     onClick={closeDialog}
                 >
                     Annuler
                 </button>
-                <button
-                    type="submit"
-                    className="btn btn-primary w-full sm:w-auto"
-                    disabled={isSubmitting || !isDirty}
-                >
+                <button type="submit" className="btn btn-primary flex-1" disabled={isSubmitting || !isDirty}>
                     Enregistrer
                 </button>
             </div>

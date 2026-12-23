@@ -8,7 +8,14 @@ export type ProductDetailed = {
     category_name: string | null;
 };
 
-export type FridgeItemDetailed = {
+export type LotTracking = {
+    consume_first?: boolean;
+    tracking_mode: "unit" | "visual";
+    consumption_state: "full" | "opened" | "low" | null;
+    version: number;
+};
+
+export type FridgeItemDetailed = LotTracking & {
     id: number;
     product: ProductDetailed;
     fridge_id: number;
@@ -19,7 +26,9 @@ export type FridgeItemDetailed = {
     comment: string | null;
 };
 
-export type FridgeItemLite = {
+export type FridgeItemLite = LotTracking & {
+    initial_quantity?: number;
+    origin_recorded?: boolean;
     id: number;
     fridge_id: number;
     product_id?: number | null;
@@ -66,4 +75,26 @@ export type FridgeDetailed = {
     name: string;
     main: boolean;
     items: FridgeItemDetailed[];
+};
+
+export type StockExit = {
+    id: number;
+    name: string;
+    action: "consume" | "discard" | "low";
+    quantity: number;
+    restock: {
+        remaining: number;
+        list_id: number | null;
+        status: "preparation" | "in_progress" | "create" | "existing";
+        units_per_package: number;
+    } | null;
+};
+
+export type Purchase = {
+    id: number;
+    closed_at: string | null;
+    remaining: number;
+    ignored: number;
+    legacy: boolean;
+    suggest: boolean;
 };

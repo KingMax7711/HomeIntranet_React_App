@@ -29,15 +29,9 @@ const toEditableFridges = (fridges: FridgeRecap[]): EditableFridge[] =>
             numberOfItems: fridge.number_of_items,
         }));
 
-export default function FormManageFridges({
-    fridges,
-    refreshFridgeRecaps,
-    onCloseRequested,
-}: Props) {
+export default function FormManageFridges({ fridges, refreshFridgeRecaps, onCloseRequested }: Props) {
     const [rows, setRows] = useState<EditableFridge[]>(() => toEditableFridges(fridges));
-    const [baselineRows, setBaselineRows] = useState<EditableFridge[]>(() =>
-        toEditableFridges(fridges),
-    );
+    const [baselineRows, setBaselineRows] = useState<EditableFridge[]>(() => toEditableFridges(fridges));
     const [newFridgeName, setNewFridgeName] = useState("");
     const [newFridgeMain, setNewFridgeMain] = useState(false);
     const [createError, setCreateError] = useState<string | null>(null);
@@ -93,9 +87,7 @@ export default function FormManageFridges({
         const baseline = baselineById.get(row.id);
         if (!baseline) return true;
 
-        return (
-            safeTrim(row.name) !== safeTrim(baseline.name) || row.main !== baseline.main
-        );
+        return safeTrim(row.name) !== safeTrim(baseline.name) || row.main !== baseline.main;
     };
 
     const handleCreateFridge = async () => {
@@ -121,13 +113,9 @@ export default function FormManageFridges({
             setNewFridgeMain(false);
             setFeedbackMessage("Frigo ajouté avec succès.");
         } catch (error) {
-            const detail = axios.isAxiosError(error)
-                ? (error.response?.data as any)?.detail
-                : undefined;
+            const detail = axios.isAxiosError(error) ? (error.response?.data as any)?.detail : undefined;
             setCreateError(
-                typeof detail === "string" && detail.trim()
-                    ? detail
-                    : "Impossible d'ajouter le frigo.",
+                typeof detail === "string" && detail.trim() ? detail : "Impossible d'ajouter le frigo.",
             );
         } finally {
             setIsCreating(false);
@@ -140,9 +128,7 @@ export default function FormManageFridges({
 
         const name = safeTrim(row.name);
         if (name.length < 2) {
-            setGlobalError(
-                `Le nom du frigo #${row.id} doit faire au moins 2 caractères.`,
-            );
+            setGlobalError(`Le nom du frigo #${row.id} doit faire au moins 2 caractères.`);
             return;
         }
 
@@ -157,9 +143,7 @@ export default function FormManageFridges({
             await syncFridgesFromServer();
             setFeedbackMessage("Frigo mis à jour.");
         } catch (error) {
-            const detail = axios.isAxiosError(error)
-                ? (error.response?.data as any)?.detail
-                : undefined;
+            const detail = axios.isAxiosError(error) ? (error.response?.data as any)?.detail : undefined;
             setGlobalError(
                 typeof detail === "string" && detail.trim()
                     ? detail
@@ -181,9 +165,7 @@ export default function FormManageFridges({
             setDeleteCandidateId(null);
             setFeedbackMessage("Frigo supprimé.");
         } catch (error) {
-            const detail = axios.isAxiosError(error)
-                ? (error.response?.data as any)?.detail
-                : undefined;
+            const detail = axios.isAxiosError(error) ? (error.response?.data as any)?.detail : undefined;
             setGlobalError(
                 typeof detail === "string" && detail.trim()
                     ? detail
@@ -197,34 +179,22 @@ export default function FormManageFridges({
     const hasAnyMainFridge = rows.some((row) => row.main);
 
     return (
-        <div ref={rootRef} className="px-1 sm:px-2 pb-1">
-            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                <div>
-                    <h2 className="text-xl sm:text-2xl font-bold">Gestion des frigos</h2>
-                    <p className="text-sm opacity-80 mt-1">
-                        Ajoutez, modifiez ou supprimez vos frigos. Si un frigo est marqué
-                        principal, les autres seront automatiquement repassés en
-                        secondaire.
-                    </p>
-                </div>
-                <span className="badge badge-outline badge-lg">
-                    {rows.length} frigo{rows.length > 1 ? "s" : ""}
-                </span>
-            </div>
-
-            <div className="divider my-3" />
-
-            <div className="card bg-base-200 shadow-sm border border-base-300">
+        <div ref={rootRef} aria-busy={isCreating || busyRowId !== null} className="space-y-3">
+            <p className="text-sm text-base-content/75">
+                Un seul frigo peut être principal. Il est proposé par défaut lors du rangement.
+            </p>
+            <div className="card bg-base-100 shadow-sm border border-base-content/10">
                 <div className="card-body p-4 gap-3">
                     <h3 className="font-semibold">Ajouter un frigo</h3>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto_auto] gap-3 items-end">
+                    <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto_auto] gap-3 items-end">
                         <label className="form-control">
                             <input
                                 type="text"
                                 autoComplete="off"
                                 className="input input-bordered"
-                                placeholder="Ex: Frigo cuisine"
+                                aria-label="Nom du nouveau frigo"
+                                placeholder="Ex. Frigo cuisine"
                                 value={newFridgeName}
                                 onChange={(event) => {
                                     setNewFridgeName(event.target.value);
@@ -255,9 +225,7 @@ export default function FormManageFridges({
                             }}
                             disabled={isCreating}
                         >
-                            {isCreating ? (
-                                <span className="loading loading-spinner loading-sm" />
-                            ) : null}
+                            {isCreating ? <span className="loading loading-spinner loading-sm" /> : null}
                             Ajouter
                         </button>
                     </div>
@@ -270,14 +238,12 @@ export default function FormManageFridges({
                 </div>
             </div>
 
-            <div className="mt-4 card bg-base-200 shadow-sm border border-base-300">
+            <div className="mt-4 card bg-base-100 shadow-sm border border-base-content/10">
                 <div className="card-body p-4">
                     <h3 className="font-semibold">Frigos existants</h3>
 
                     {rows.length === 0 ? (
-                        <p className="text-sm opacity-80">
-                            Aucun frigo trouvé pour le moment.
-                        </p>
+                        <p className="text-sm opacity-80">Aucun frigo trouvé pour le moment.</p>
                     ) : (
                         <div className="mt-2 max-h-[42dvh] overflow-y-auto pr-1">
                             <div className="grid grid-cols-1 gap-3">
@@ -293,19 +259,15 @@ export default function FormManageFridges({
                                             key={row.id}
                                             className="rounded-2xl border border-base-300 bg-base-100 p-3"
                                         >
-                                            <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+                                            <div className="flex flex-col gap-3">
                                                 <div className="w-full lg:flex-1">
                                                     <label className="label pt-0 pb-1">
                                                         <span className="label-text font-medium">
                                                             {prettyName}
                                                             {row.numberOfItems > 0 ? (
                                                                 <span className="ml-2 text-sm font-normal opacity-70">
-                                                                    ({row.numberOfItems}{" "}
-                                                                    article
-                                                                    {row.numberOfItems > 1
-                                                                        ? "s"
-                                                                        : ""}
-                                                                    )
+                                                                    ({row.numberOfItems} lot
+                                                                    {row.numberOfItems > 1 ? "s" : ""})
                                                                 </span>
                                                             ) : null}
                                                         </span>
@@ -315,60 +277,48 @@ export default function FormManageFridges({
                                                         className="input input-bordered w-full"
                                                         value={row.name}
                                                         onChange={(event) => {
-                                                            const nextValue =
-                                                                event.target.value;
-                                                            updateRow(
-                                                                row.id,
-                                                                (current) => ({
-                                                                    ...current,
-                                                                    name: nextValue,
-                                                                }),
-                                                            );
+                                                            const nextValue = event.target.value;
+                                                            updateRow(row.id, (current) => ({
+                                                                ...current,
+                                                                name: nextValue,
+                                                            }));
                                                         }}
                                                         disabled={isBusy}
                                                     />
                                                 </div>
                                                 <div className="w-1/4"></div>
 
-                                                <label className="label cursor-pointer gap-2 lg:mt-6 justify-start">
+                                                <label className="label cursor-pointer gap-2  justify-start">
                                                     <input
                                                         type="checkbox"
                                                         className="checkbox checkbox-primary checkbox-sm"
                                                         checked={row.main}
                                                         onChange={(event) => {
-                                                            const checked =
-                                                                event.target.checked;
+                                                            const checked = event.target.checked;
                                                             setRows((current) =>
-                                                                current.map(
-                                                                    (candidate) => {
-                                                                        if (!checked) {
-                                                                            return candidate.id ===
-                                                                                row.id
-                                                                                ? {
-                                                                                      ...candidate,
-                                                                                      main: false,
-                                                                                  }
-                                                                                : candidate;
-                                                                        }
+                                                                current.map((candidate) => {
+                                                                    if (!checked) {
+                                                                        return candidate.id === row.id
+                                                                            ? {
+                                                                                  ...candidate,
+                                                                                  main: false,
+                                                                              }
+                                                                            : candidate;
+                                                                    }
 
-                                                                        return {
-                                                                            ...candidate,
-                                                                            main:
-                                                                                candidate.id ===
-                                                                                row.id,
-                                                                        };
-                                                                    },
-                                                                ),
+                                                                    return {
+                                                                        ...candidate,
+                                                                        main: candidate.id === row.id,
+                                                                    };
+                                                                }),
                                                             );
                                                         }}
                                                         disabled={isBusy}
                                                     />
-                                                    <span className="label-text">
-                                                        Principal
-                                                    </span>
+                                                    <span className="label-text">Principal</span>
                                                 </label>
 
-                                                <div className="flex items-center gap-2 lg:mt-6">
+                                                <div className="flex flex-wrap items-center gap-2">
                                                     <button
                                                         type="button"
                                                         className="btn btn-sm btn-outline"
@@ -385,13 +335,10 @@ export default function FormManageFridges({
                                                     <button
                                                         type="button"
                                                         className="btn btn-sm btn-error btn-outline"
-                                                        disabled={isBusy}
+                                                        disabled={isBusy || row.numberOfItems > 0}
                                                         onClick={() => {
-                                                            setDeleteCandidateId(
-                                                                (current) =>
-                                                                    current === row.id
-                                                                        ? null
-                                                                        : row.id,
+                                                            setDeleteCandidateId((current) =>
+                                                                current === row.id ? null : row.id,
                                                             );
                                                         }}
                                                     >
@@ -400,21 +347,25 @@ export default function FormManageFridges({
                                                 </div>
                                             </div>
 
-                                            {deleteCandidateId === row.id ? (
+                                            {row.numberOfItems > 0 && (
+                                                <p className="text-sm mt-2 text-base-content/70">
+                                                    Déplace ou retire les produits avant de supprimer ce
+                                                    frigo.
+                                                </p>
+                                            )}
+                                            {deleteCandidateId === row.id && row.numberOfItems === 0 ? (
                                                 <div className="alert alert-warning alert-soft mt-3 py-2">
                                                     <div className="flex w-full flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                                                         <span>
-                                                            Confirmer la suppression de ce
-                                                            frigo et de ses articles ?
+                                                            Supprimer ce frigo vide ? Les anciennes sorties ne
+                                                            pourront plus être annulées.
                                                         </span>
                                                         <div className="flex items-center gap-2">
                                                             <button
                                                                 type="button"
                                                                 className="btn btn-xs"
                                                                 onClick={() => {
-                                                                    setDeleteCandidateId(
-                                                                        null,
-                                                                    );
+                                                                    setDeleteCandidateId(null);
                                                                 }}
                                                                 disabled={isBusy}
                                                             >
@@ -424,9 +375,7 @@ export default function FormManageFridges({
                                                                 type="button"
                                                                 className="btn btn-xs btn-error"
                                                                 onClick={() => {
-                                                                    void handleDeleteFridge(
-                                                                        row,
-                                                                    );
+                                                                    void handleDeleteFridge(row);
                                                                 }}
                                                                 disabled={isBusy}
                                                             >
@@ -446,8 +395,8 @@ export default function FormManageFridges({
                     {!hasAnyMainFridge ? (
                         <div className="alert alert-info alert-soft mt-3 py-2">
                             <span>
-                                Aucun frigo principal sélectionné pour l'instant. Ce n'est
-                                pas bloquant, mais recommandé.
+                                Aucun frigo principal sélectionné pour l'instant. Ce n'est pas bloquant, mais
+                                recommandé.
                             </span>
                         </div>
                     ) : null}
@@ -467,7 +416,12 @@ export default function FormManageFridges({
             ) : null}
 
             <div className="mt-5 flex items-center justify-end">
-                <button type="button" className="btn btn-ghost" onClick={closeDialog}>
+                <button
+                    type="button"
+                    className="btn btn-ghost"
+                    disabled={isCreating || busyRowId !== null}
+                    onClick={closeDialog}
+                >
                     Fermer
                 </button>
             </div>

@@ -1,12 +1,32 @@
+import FridgeDialog from "~/components/fridge_components/FridgeDialog";
+import {
+    CalendarMinus,
+    CalendarX,
+    Clock3,
+    Package,
+    Plus,
+    Search,
+    Settings2,
+    ShoppingBag,
+    ShoppingBasket,
+} from "lucide-react";
+import { calendarDay, inventoryGroups, type Category } from "~/components/fridge_components/inventory";
+import { useStore } from "zustand";
+import { useAuthStore } from "~/stores/auth";
+import { createFridgeStore } from "~/stores/fridge";
+import type { StockExit, Purchase } from "~/types/fridges";
+import FridgeHistory from "~/components/fridge_components/FridgeHistory";
 import axios from "axios";
 import type { FridgeItemLite, FridgeRecap } from "~/types/fridges";
 import { apiClient } from "~/api/apiClient";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useMemo, useEffect, useRef, useState } from "react";
 import FridgeRecapCard from "~/components/fridge_components/FridgeRecapCard";
 import FormEditFridgeItem from "~/components/fridge_components/FormEditFridgeItem";
 import FormManageFridges from "~/components/fridge_components/FormManageFridges";
 import FormAddFridgeItem from "~/components/fridge_components/FormAddFridgeItem";
-import FormImportFromShoppingList from "~/components/fridge_components/FormImportFromShoppingList";
+import FormImportFromShoppingList, {
+    purchaseDate,
+} from "~/components/fridge_components/FormImportFromShoppingList";
 
 export function meta() {
     return [
@@ -17,13 +37,22 @@ export function meta() {
 }
 
 export default function FridgeHome() {
-    const [fridgeRecaps, setFridgeRecaps] = useState<FridgeRecap[]>([]);
-    const [fridgeRefreshTokens, setFridgeRefreshTokens] = useState<
-        Record<number, number>
-    >({});
-    const [fridgeRecapsStatus, setFridgeRecapsStatus] = useState<
-        "idle" | "loading" | "loaded" | "error"
-    >("idle");
+    const user = useAuthStore((state) => state.user);
+    if (!user) return null;
+    return <HouseInventory key={`${user.id}:${user.house_id}`} houseId={user.house_id} />;
+}
+
+function HouseInventory({ houseId }: { houseId: number | null }) {
+    const sync = useMemo(() => createFridgeStore(houseId), [houseId]);
+    useEffect(sync.start, [sync]);
+    const { inventory, status: fridgeRecapsStatus } = useStore(sync.store);
+    const fridgeRecaps = inventory?.fridges ?? [];
+    const lists = inventory?.pending ?? [];
+    // Keep an open form on its original options, even when a remote edit arrives.
+    const [formFridges, setFormFridges] = useState<FridgeRecap[]>([]);
+    const [formLists, setFormLists] = useState<Purchase[]>([]);
+
+    const [lastExit, setLastExit] = useState<StockExit | null>(null);
     const addItemDialogRef = useRef<HTMLDialogElement | null>(null);
     const manageFridgesDialogRef = useRef<HTMLDialogElement | null>(null);
     const importDialogRef = useRef<HTMLDialogElement | null>(null);
@@ -63,10 +92,7 @@ export default function FridgeHome() {
 
     const isValidDateInput = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
 
-    const normalizeFridgeItem = (
-        data: unknown,
-        fallback: FridgeItemLite,
-    ): FridgeItemLite => {
+    const normalizeFridgeItem = (data: unknown, fallback: FridgeItemLite): FridgeItemLite => {
         const item = (data ?? {}) as any;
 
         const productName =
@@ -86,16 +112,18 @@ export default function FridgeHome() {
         const expirationDate =
             typeof item.expiration_date === "string"
                 ? item.expiration_date
-                : fallback.expiration_date;
+                : item.expiration_date === null
+                  ? null
+                  : fallback.expiration_date;
 
         const comment =
-            typeof item.comment === "string"
-                ? item.comment
-                : item.comment === null
-                  ? null
-                  : fallback.comment;
+            typeof item.comment === "string" ? item.comment : item.comment === null ? null : fallback.comment;
 
         return {
+            ...fallback,
+            version: item.version ?? fallback.version,
+            tracking_mode: item.tracking_mode ?? fallback.tracking_mode,
+            consumption_state: item.consumption_state ?? null,
             id: toSafeId(item.id ?? item.fridge_item_id, fallback.id),
             fridge_id: toSafeId(item.fridge_id ?? item.fridgeId, fallback.fridge_id),
             product_name: productName,
@@ -106,92 +134,10 @@ export default function FridgeHome() {
         };
     };
 
-    const normalizeFridgeItems = (data: unknown): FridgeItemLite[] => {
-        const payload = (data ?? {}) as any;
-        const rawItems = Array.isArray(payload) ? payload : payload.items;
-
-        if (!Array.isArray(rawItems)) return [];
-
-        return rawItems.map((rawItem, index) => {
-            const item = (rawItem ?? {}) as any;
-
-            const idSource = item.id ?? item.fridge_item_id;
-            const id = toSafeId(idSource, index + 1);
-
-            const productName =
-                typeof item.product_name === "string" && item.product_name.trim()
-                    ? item.product_name
-                    : typeof item.product?.name === "string" && item.product.name.trim()
-                      ? item.product.name
-                      : "Produit";
-
-            const expirationDate =
-                typeof item.expiration_date === "string" ? item.expiration_date : null;
-
-            const addedAt = typeof item.added_at === "string" ? item.added_at : null;
-
-            const comment =
-                typeof item.comment === "string"
-                    ? item.comment
-                    : typeof item.product?.comment === "string"
-                      ? item.product.comment
-                      : null;
-
-            return {
-                id,
-                fridge_id: toSafeId(item.fridge_id, 0),
-                product_id: toSafeId(item.product?.id ?? item.product_id, 0),
-                product_name: productName,
-                quantity: toSafeQuantity(item.quantity),
-                added_at: addedAt,
-                comment: comment,
-                expiration_date: expirationDate,
-            } satisfies FridgeItemLite;
-        });
-    };
-
-    const loadFridgeProducts = async (fridgeId: number): Promise<FridgeItemLite[]> => {
-        const response = await apiClient.get<unknown>(
-            `/fridge_items_view/fridge_detailed/${fridgeId}`,
-        );
-
-        return normalizeFridgeItems(response.data);
-    };
-
-    const refreshFridgeRecap = async (fridgeId: number | undefined) => {
-        if (fridgeId == undefined) return;
-        const products = await loadFridgeProducts(fridgeId);
-
-        setFridgeRecaps((current) =>
-            current.map((recap) =>
-                recap.fridge_id === fridgeId
-                    ? { ...recap, number_of_items: products.length }
-                    : recap,
-            ),
-        );
-
-        return products;
-    };
-
     const openDialogAtTop = (dlg: HTMLDialogElement | null) => {
         if (!dlg) return;
         dlg.showModal();
-
-        const run = () => {
-            const box = dlg.querySelector<HTMLElement>(".modal-box");
-            box?.scrollTo({ top: 0 });
-            try {
-                dlg.focus();
-            } catch {
-                // ignore
-            }
-            box?.scrollTo({ top: 0 });
-        };
-
-        requestAnimationFrame(() => {
-            run();
-            setTimeout(run, 50);
-        });
+        dlg.querySelector(".modal-box")?.scrollTo(0, 0);
     };
 
     const closeEditDialog = () => {
@@ -239,32 +185,16 @@ export default function FridgeHome() {
         return openedItem;
     };
 
-    const handleMoveFridgeProduct = async (
-        item: FridgeItemLite,
-        newFridgeId: number,
-    ): Promise<void> => {
+    const handleMoveFridgeProduct = async (item: FridgeItemLite, newFridgeId: number): Promise<void> => {
         try {
-            const response = await apiClient.post<unknown>(
-                `/fridge_items/move/${item.id}`,
-                null,
-                {
-                    params: {
-                        new_fridge_id: newFridgeId,
-                    },
+            await apiClient.post<unknown>(`/fridge_items/move/${item.id}`, null, {
+                params: {
+                    new_fridge_id: newFridgeId,
+                    version: item.version,
                 },
-            );
-
-            normalizeFridgeItem(response.data, {
-                ...item,
-                fridge_id: newFridgeId,
             });
-            await refreshFridgeRecap(item.fridge_id);
-            await refreshFridgeRecap(newFridgeId);
-            setFridgeRefreshTokens((current) => ({
-                ...current,
-                [item.fridge_id]: (current[item.fridge_id] ?? 0) + 1,
-                [newFridgeId]: (current[newFridgeId] ?? 0) + 1,
-            }));
+
+            await sync.refresh();
             return;
         } catch (error) {
             const message = axios.isAxiosError(error)
@@ -276,6 +206,7 @@ export default function FridgeHome() {
     };
 
     const handleEditSubmit = async (values: {
+        mode: "unit" | "visual";
         quantity: number;
         expirationDate: string;
         comment: string;
@@ -286,6 +217,9 @@ export default function FridgeHome() {
 
         const payload: Record<string, unknown> = {
             fridge_id: selectedEditContext.fridgeId,
+            tracking_mode: values.mode,
+            version: selectedEditContext.item.version,
+            expiration_date: null,
             quantity: values.quantity,
             comment: values.comment.trim().length > 0 ? values.comment.trim() : null,
         };
@@ -305,10 +239,7 @@ export default function FridgeHome() {
                 payload,
             );
 
-            const updatedItem = normalizeFridgeItem(
-                response.data,
-                selectedEditContext.item,
-            );
+            const updatedItem = normalizeFridgeItem(response.data, selectedEditContext.item);
             editResolverRef.current?.(updatedItem);
             editResolverRef.current = null;
             closeEditDialog();
@@ -321,25 +252,21 @@ export default function FridgeHome() {
             console.error("Failed to update fridge item", error);
             throw new Error(String(message));
         }
-
-        const fridgeId = selectedEditContext?.fridgeId;
-        if (fridgeId !== undefined) {
-            refreshFridgeRecap(fridgeId);
-        }
     };
 
-    const onDeleteFridgeProduct = async (
-        fridgeId: number,
-        item: FridgeItemLite,
-    ): Promise<boolean> => {
+    const onDeleteFridgeProduct = async (fridgeId: number, item: FridgeItemLite): Promise<boolean> => {
         return await new Promise<boolean>((resolve) => {
             deleteResolverRef.current = resolve;
+            setDeleteError("");
             setSelectedDeleteContext({ fridgeId, item });
             openDialogAtTop(deleteDialogRef.current);
         });
     };
 
+    const [deleting, setDeleting] = useState(false);
+    const [deleteError, setDeleteError] = useState("");
     const confirmDeleteFridgeProduct = async () => {
+        if (deleting) return;
         if (!selectedDeleteContext) {
             deleteResolverRef.current?.(false);
             deleteResolverRef.current = null;
@@ -348,287 +275,428 @@ export default function FridgeHome() {
         }
 
         try {
-            await apiClient.delete(`/fridge_items/${selectedDeleteContext.item.id}`);
+            setDeleting(true);
+            await apiClient.delete(`/fridge_items/${selectedDeleteContext.item.id}`, {
+                params: { version: selectedDeleteContext.item.version },
+            });
             deleteResolverRef.current?.(true);
             deleteResolverRef.current = null;
             closeDeleteDialog();
-        } catch (error) {
-            const message = axios.isAxiosError(error)
-                ? (error.response?.data?.detail ?? error.message)
-                : "Une erreur est survenue pendant la suppression.";
-            window.alert(String(message));
-            console.error("Failed to delete fridge item", error);
-            deleteResolverRef.current?.(false);
-            deleteResolverRef.current = null;
+        } catch {
+            setDeleteError("Suppression impossible. Vérifie que le lot n’a pas changé.");
+            await sync.refresh();
+        } finally {
+            setDeleting(false);
         }
     };
 
+    const [adding, setAdding] = useState(false);
     const handleGlobalAddArticle = () => {
+        setAdding(true);
+        setFormFridges([...fridgeRecaps]);
         openDialogAtTop(addItemDialogRef.current);
     };
 
-    const handleImportFromShoppingList = () => {
+    const [initialId, setInitialId] = useState<number>();
+    const [hidden, setHidden] = useState(false);
+    const [importError, setImportError] = useState("");
+    const [processing, setProcessing] = useState(false);
+    const suggestions = lists.filter((list) => list.suggest);
+    const next = suggestions[0];
+
+    const loadLists = async () => {
+        setImportError("");
+        await sync.refresh();
+    };
+
+    const ignoreList = async () => {
+        if (
+            !next ||
+            processing ||
+            !window.confirm(
+                "Ignorer les articles restants de cette liste pour toute la maison ? Ils resteront accessibles par import manuel.",
+            )
+        )
+            return;
+        setProcessing(true);
+        try {
+            const { data } = await apiClient.get<{ shopping_list_item_id: number; ignored: boolean }[]>(
+                `/fridge_imports/preview/${next.id}`,
+            );
+            const items = data
+                .filter((row) => !row.ignored)
+                .map((row) => ({
+                    shopping_list_item_id: row.shopping_list_item_id,
+                    action: "ignore",
+                }));
+            if (items.length)
+                await apiClient.post("/fridge_imports/confirm", {
+                    shopping_list_id: next.id,
+                    items,
+                });
+            await loadLists();
+        } catch {
+            setImportError("Liste modifiée ou indisponible. Actualise les suggestions.");
+        } finally {
+            setProcessing(false);
+        }
+    };
+
+    const handleImportFromShoppingList = (id?: number) => {
+        setFormFridges([...fridgeRecaps]);
+        setFormLists(lists);
+        setInitialId(id);
         setImportRefreshToken((current) => current + 1);
         openDialogAtTop(importDialogRef.current);
     };
 
     const handleGlobalEditFridge = () => {
+        setFormFridges([...fridgeRecaps]);
         openDialogAtTop(manageFridgesDialogRef.current);
     };
 
-    const fetchFridgeRecaps = useCallback(
-        async ({ silent = false }: { silent?: boolean } = {}): Promise<FridgeRecap[]> => {
-            if (!silent) {
-                setFridgeRecapsStatus("loading");
-            }
-
-            try {
-                const response = await apiClient.get<FridgeRecap[]>(
-                    "/fridge_items_view/my_fridges_recap",
-                );
-                setFridgeRecaps(response.data);
-                setFridgeRecapsStatus("loaded");
-                return response.data;
-            } catch (error) {
-                console.error("Error fetching fridge recaps:", error);
-                if (!silent) {
-                    setFridgeRecapsStatus("error");
-                }
-                throw error;
-            }
-        },
-        [],
-    );
-
+    const [query, setQuery] = useState("");
+    const [selected, setSelected] = useState<number | null>(null);
+    const [filter, setFilter] = useState<"all" | "soon" | "expired">("all");
+    const [today, setToday] = useState(() => calendarDay(new Date()));
     useEffect(() => {
-        void fetchFridgeRecaps();
-    }, [fetchFridgeRecaps]);
+        const update = () => setToday(calendarDay(new Date()));
+        const timer = window.setInterval(update, 30000);
+        document.addEventListener("visibilitychange", update);
+        return () => {
+            window.clearInterval(timer);
+            document.removeEventListener("visibilitychange", update);
+        };
+    }, []);
+    const active = fridgeRecaps.some((f) => f.fridge_id === selected) ? selected : null;
+    const groups = useMemo(
+        () => inventoryGroups(fridgeRecaps, active, query, today),
+        [fridgeRecaps, active, query, today],
+    );
+    const sections = [
+        { key: "soon", title: "À consommer en priorité", icon: Clock3, color: "text-warning" },
+        { key: "expired", title: "Date dépassée", icon: CalendarX, color: "text-error" },
+        { key: "stock", title: "Autres produits", icon: Package, color: "text-primary" },
+        { key: "undated", title: "Sans date", icon: CalendarMinus, color: "text-base-content/60" },
+    ] as const;
+    const visible = (key: Category) => filter === "all" || filter === key;
+    const counters = [
+        { key: "all", label: "Produits", icon: Package },
+        { key: "soon", label: "À consommer vite", icon: Clock3 },
+        { key: "expired", label: "Date dépassée", icon: CalendarX },
+    ] as const;
 
     return (
-        <div className="py-4 md:max-w-3/4 xxl:max-w-2/3 mx-auto space-y-6">
-            <div className="card bg-base-300 shadow-xl mb-6">
-                <div className="card-body gap-4 sm:gap-5">
-                    <div className="flex items-center gap-2">
-                        <span className="badge badge-outline badge-sm">Frigo</span>
-                        <span className="text-xs opacity-70">Gestion du stock</span>
-                    </div>
-
-                    <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-                        <div className="space-y-1">
-                            <h1 className="card-title text-2xl sm:text-3xl">Frigo</h1>
-                            <p className="text-sm opacity-80 sm:text-base">
-                                Suivez vos produits, les quantités et les dates de
-                                péremption simplement.
-                            </p>
-                        </div>
-
-                        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-                            <button
-                                type="button"
-                                className="btn btn-primary btn-sm sm:btn-md"
-                                onClick={handleGlobalAddArticle}
-                            >
-                                Ajouter un article
-                            </button>
-                            <button
-                                type="button"
-                                className="btn btn-secondary btn-sm sm:btn-md"
-                                onClick={handleImportFromShoppingList}
-                            >
-                                Importer depuis la liste de courses
-                            </button>
-                        </div>
-                    </div>
-
-                    <div className="divider my-0" />
-
-                    <div className="stats bg-base-100/60 border border-base-content/10">
-                        <div className="stat py-3 px-4">
-                            <div className="stat-title text-xs">Etat</div>
-                            <div className="stat-value text-base sm:text-lg font-semibold">
-                                {fridgeRecapsStatus === "loading"
-                                    ? "Chargement"
-                                    : fridgeRecapsStatus === "error"
-                                      ? "Erreur"
-                                      : "Prêt"}
-                            </div>
-                        </div>
-                        <div className="stat py-3 px-4">
-                            <div className="stat-title text-xs">Mes frigos</div>
-                            <div className="stat-value text-base sm:text-lg font-semibold">
-                                {fridgeRecaps.length}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div className="card bg-base-300 shadow-xl">
-                <div className="card-body gap-5">
-                    <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-2">
-                            <h2 className="card-title">Mes frigos</h2>
-                            <span className="badge badge-ghost badge-sm">
-                                {fridgeRecaps.length}
+        <div className="mx-auto max-w-5xl space-y-4 py-4">
+            <div className="rounded-2xl bg-base-200 p-3 sm:p-5 shadow-md space-y-4">
+                <div className="flex flex-wrap items-center gap-2">
+                    <div className="mr-auto">
+                        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Frigo</h1>
+                        {fridgeRecapsStatus === "loaded" && (
+                            <span className="flex items-center gap-1.5 text-xs text-base-content/70">
+                                <span className="size-2 rounded-full bg-success" />
+                                Synchronisé
                             </span>
-                        </div>
-                        <button
-                            type="button"
-                            className="btn btn-sm btn-outline"
-                            onClick={handleGlobalEditFridge}
-                        >
-                            Modifier mes frigos
+                        )}
+                    </div>
+                    <button
+                        className="btn btn-sm sm:btn-md min-h-10"
+                        disabled={!fridgeRecaps.length}
+                        onClick={() => handleImportFromShoppingList()}
+                    >
+                        <ShoppingBasket size={17} />
+                        Importer
+                    </button>
+                    <button
+                        className="btn btn-primary btn-sm sm:btn-md min-h-10"
+                        disabled={!fridgeRecaps.length}
+                        onClick={handleGlobalAddArticle}
+                    >
+                        <Plus size={17} />
+                        Ajouter
+                    </button>
+                </div>
+                {(fridgeRecapsStatus === "recovering" || fridgeRecapsStatus === "error") && (
+                    <div role="status" className="alert alert-warning">
+                        {inventory
+                            ? "Connexion interrompue. Dernier stock connu affiché."
+                            : "Synchronisation indisponible."}
+                        <button className="btn btn-sm min-h-10" onClick={() => void sync.refresh()}>
+                            Réessayer
                         </button>
                     </div>
-
-                    <div className="divider my-0" />
-
-                    {fridgeRecapsStatus === "loading" ? (
-                        <div className="flex items-center gap-2 rounded-2xl border border-base-content/10 bg-base-100 px-4 py-3 text-sm opacity-80">
-                            <span className="loading loading-spinner loading-sm" />
-                            Chargement des frigos...
-                        </div>
-                    ) : fridgeRecapsStatus === "error" ? (
-                        <div className="alert alert-error alert-soft">
-                            <span>Impossible de charger les frigos pour le moment.</span>
-                        </div>
-                    ) : fridgeRecaps.length === 0 ? (
-                        <div className="rounded-2xl border border-dashed border-base-content/20 bg-base-100 px-4 py-4">
-                            <p className="text-sm opacity-80">
-                                Aucun frigo trouvé. Veuillez en créer un pour commencer a
-                                ajouter des produits.
+                )}
+                {importError && (
+                    <div role="alert" className="alert alert-warning">
+                        {importError}
+                        <button className="btn btn-sm min-h-10" onClick={() => void loadLists()}>
+                            Actualiser
+                        </button>
+                    </div>
+                )}
+                {next && fridgeRecaps.length > 0 && !hidden && (
+                    <div className="flex flex-wrap gap-3 items-center p-4 bg-primary/5 border border-primary/15 rounded-box">
+                        <ShoppingBag className="text-primary" />
+                        <div className="flex-1 min-w-40">
+                            <h2 className="font-bold">
+                                {next.remaining} produit{next.remaining > 1 ? "s" : ""} à ranger
+                            </h2>
+                            <p className="text-sm">
+                                Courses du {purchaseDate(next)}
+                                {suggestions.length > 1 && ` · ${suggestions.length} listes en attente`}
                             </p>
                         </div>
-                    ) : (
-                        <div className="flex flex-col gap-4">
-                            {fridgeRecaps.map((recap) => (
-                                <FridgeRecapCard
-                                    key={recap.fridge_id}
-                                    fridgeRecap={recap}
-                                    onLoadProducts={loadFridgeProducts}
-                                    onEditProduct={onEditFridgeProduct}
-                                    onDeleteProduct={onDeleteFridgeProduct}
-                                    availableFridges={fridgeRecaps}
-                                    onMoveProduct={handleMoveFridgeProduct}
-                                    refreshToken={
-                                        fridgeRefreshTokens[recap.fridge_id] ?? 0
-                                    }
+                        <button
+                            className="btn btn-primary btn-sm min-h-10"
+                            disabled={processing}
+                            onClick={() => handleImportFromShoppingList(next.id)}
+                        >
+                            Ranger mes courses
+                        </button>
+                        <button
+                            className="btn btn-ghost btn-sm min-h-10"
+                            disabled={processing}
+                            onClick={() => void ignoreList()}
+                        >
+                            Ignorer
+                        </button>
+                        <button
+                            className="btn btn-ghost btn-circle btn-sm min-h-10"
+                            aria-label="Plus tard"
+                            onClick={() => setHidden(true)}
+                        >
+                            ✕
+                        </button>
+                    </div>
+                )}
+
+                {fridgeRecapsStatus === "loading" && (
+                    <p role="status">
+                        <span className="loading loading-spinner loading-sm" /> Chargement des frigos…
+                    </p>
+                )}
+                {inventory && fridgeRecaps.length > 0 && (
+                    <div className="grid grid-cols-3 divide-x divide-base-content/10 overflow-hidden rounded-xl border border-base-content/10 bg-base-100">
+                        {counters.map(({ key, label, icon: Icon }) => (
+                            <button
+                                key={key}
+                                aria-pressed={filter === key}
+                                onClick={() => setFilter(filter === key ? "all" : key)}
+                                className="flex flex-col sm:flex-row gap-1 sm:gap-2 items-center justify-center px-1 py-3 text-xs sm:text-sm hover:bg-primary/5 aria-pressed:bg-primary/5 aria-pressed:shadow-[inset_0_-3px_var(--color-primary)] focus-visible:-outline-offset-2"
+                            >
+                                <Icon className="hidden sm:block text-primary" size={19} />
+                                <strong className="text-xl">
+                                    {key === "all"
+                                        ? groups.length
+                                        : groups.filter((g) => g.category === key).length}
+                                </strong>
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+                )}
+            </div>
+
+            {inventory && (
+                <div className="rounded-2xl bg-base-200 p-3 sm:p-5 shadow-md space-y-5">
+                    <div className="flex flex-wrap items-center gap-2">
+                        {fridgeRecaps.length > 0 && (
+                            <label className="input flex-auto w-full sm:w-56 min-w-0">
+                                <Search size={17} className="opacity-60" />
+                                <input
+                                    type="search"
+                                    aria-label="Rechercher un produit"
+                                    placeholder="Rechercher un produit…"
+                                    value={query}
+                                    onChange={(event) => setQuery(event.target.value)}
                                 />
-                            ))}
+                            </label>
+                        )}
+                        <FridgeHistory last={lastExit} dismiss={setLastExit} onRefresh={sync.refresh} />
+                        <button className="btn btn-sm min-h-10" onClick={handleGlobalEditFridge}>
+                            <Settings2 size={16} />
+                            {fridgeRecaps.length ? "Gérer mes frigos" : "Créer un frigo"}
+                        </button>
+                    </div>
+                    {fridgeRecaps.length > 0 && (
+                        <div role="group" aria-label="Filtrer par frigo" className="flex flex-wrap gap-2">
+                            {[{ fridge_id: null, fridge_name: "Tous les frigos" }, ...fridgeRecaps].map(
+                                (f) => (
+                                    <button
+                                        key={f.fridge_id ?? "all"}
+                                        aria-pressed={active === f.fridge_id}
+                                        className="btn btn-sm min-h-10 h-auto max-w-full break-all rounded-full aria-pressed:btn-primary"
+                                        onClick={() => setSelected(f.fridge_id)}
+                                    >
+                                        {f.fridge_name}
+                                    </button>
+                                ),
+                            )}
+                        </div>
+                    )}
+                    {sections.map(({ key, title, icon: Icon, color }) => {
+                        const rows = groups.filter((g) => g.category === key);
+                        if (!visible(key) || !rows.length) return null;
+                        return (
+                            <section key={key} className="space-y-3">
+                                <h2 className="flex items-center gap-2 font-bold">
+                                    <Icon size={19} className={color} />
+                                    {title}
+                                    <span className="badge badge-sm">{rows.length}</span>
+                                    <span className="h-px flex-1 bg-base-content/10" />
+                                </h2>
+                                <div className="grid items-stretch gap-3 md:grid-cols-2">
+                                    {rows.map(({ fridge, lots }) => (
+                                        <FridgeRecapCard
+                                            today={today}
+                                            key={
+                                                fridge.fridge_id +
+                                                ":" +
+                                                (lots[0].product_id ?? "lot-" + lots[0].id) +
+                                                ":" +
+                                                lots[0].tracking_mode
+                                            }
+                                            fridgeRecap={fridge}
+                                            products={lots}
+                                            loadProducts={sync.refresh}
+                                            onEditProduct={onEditFridgeProduct}
+                                            onDeleteProduct={onDeleteFridgeProduct}
+                                            availableFridges={fridgeRecaps}
+                                            onMoveProduct={handleMoveFridgeProduct}
+                                            onExit={setLastExit}
+                                        />
+                                    ))}
+                                </div>
+                            </section>
+                        );
+                    })}
+                    {!groups.some((g) => visible(g.category)) && (
+                        <div role="status" className="text-center py-6 space-y-3">
+                            <p>
+                                {!fridgeRecaps.length
+                                    ? "Crée ton premier frigo pour commencer à ranger tes courses."
+                                    : query || filter !== "all"
+                                      ? "Aucun produit ne correspond à ces filtres."
+                                      : active === null
+                                        ? "Tes frigos sont vides."
+                                        : "Ce frigo est vide."}
+                            </p>
+                            {(query || filter !== "all" || active !== null) && (
+                                <button
+                                    className="btn btn-sm"
+                                    onClick={() => {
+                                        setQuery("");
+                                        setFilter("all");
+                                        setSelected(null);
+                                    }}
+                                >
+                                    Tout afficher
+                                </button>
+                            )}
                         </div>
                     )}
                 </div>
-            </div>
+            )}
 
-            <dialog ref={manageFridgesDialogRef} className="modal" tabIndex={-1}>
-                <div className="modal-box w-11/12 max-w-none sm:max-w-5xl max-h-[92dvh] overflow-y-auto overscroll-contain border border-base-content/10 bg-base-200 px-3 sm:px-6 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:pt-6 sm:pb-6 rounded-3xl">
-                    <FormManageFridges
-                        fridges={fridgeRecaps}
-                        refreshFridgeRecaps={() =>
-                            fetchFridgeRecaps({
-                                silent: true,
-                            })
+            <FridgeDialog title="Gérer mes frigos" dialog={manageFridgesDialogRef}>
+                <FormManageFridges
+                    fridges={formFridges}
+                    refreshFridgeRecaps={async () => {
+                        await sync.refresh();
+                        const current = sync.store.getState();
+                        if (current.status !== "loaded" || !current.inventory) {
+                            throw new Error("Impossible de synchroniser les frigos.");
                         }
-                        onCloseRequested={() => {
-                            manageFridgesDialogRef.current?.close();
-                        }}
-                    />
-                </div>
-            </dialog>
+                        return current.inventory.fridges;
+                    }}
+                    onCloseRequested={() => {
+                        manageFridgesDialogRef.current?.close();
+                    }}
+                />
+            </FridgeDialog>
 
-            <dialog ref={addItemDialogRef} className="modal" tabIndex={-1}>
-                <div className="modal-box w-11/12 max-w-none sm:max-w-4xl max-h-[92dvh] overflow-y-auto overscroll-contain border border-base-content/10 bg-base-200 px-3 sm:px-6 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:pt-6 sm:pb-6 rounded-3xl">
+            <FridgeDialog
+                title="Ajouter un produit"
+                dialog={addItemDialogRef}
+                onClose={() => setAdding(false)}
+            >
+                {adding && (
                     <FormAddFridgeItem
-                        fridges={fridgeRecaps}
-                        onCreated={async (fridgeId) => {
-                            await fetchFridgeRecaps({ silent: true });
-                            setFridgeRefreshTokens((current) => ({
-                                ...current,
-                                [fridgeId]: (current[fridgeId] ?? 0) + 1,
-                            }));
-                        }}
+                        fridges={formFridges}
+                        onCreated={sync.refresh}
                         onCloseRequested={() => {
                             addItemDialogRef.current?.close();
                         }}
                     />
-                </div>
-            </dialog>
+                )}
+            </FridgeDialog>
 
-            <dialog ref={importDialogRef} className="modal" tabIndex={-1}>
-                <div className="modal-box w-11/12 max-w-none sm:max-w-5xl max-h-[92dvh] overflow-y-auto overscroll-contain border border-base-content/10 bg-base-200 px-3 sm:px-6 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:pt-6 sm:pb-6 rounded-3xl">
+            <FridgeDialog
+                title="Ranger mes courses"
+                dialog={importDialogRef}
+                onClose={() => setImportRefreshToken(0)}
+            >
+                {importRefreshToken > 0 && (
                     <FormImportFromShoppingList
-                        fridges={fridgeRecaps}
-                        refreshToken={importRefreshToken}
-                        onImported={async (fridgeIds) => {
-                            await fetchFridgeRecaps({ silent: true });
-                            setFridgeRefreshTokens((current) => {
-                                const next = { ...current };
-                                fridgeIds.forEach((fridgeId) => {
-                                    next[fridgeId] = (next[fridgeId] ?? 0) + 1;
-                                });
-                                return next;
-                            });
-                        }}
+                        fridges={formFridges}
+                        key={importRefreshToken}
+                        initialId={initialId}
+                        lists={formLists}
+                        onImported={loadLists}
                         onCloseRequested={() => {
                             importDialogRef.current?.close();
                         }}
                     />
-                </div>
-            </dialog>
+                )}
+            </FridgeDialog>
 
-            <dialog
-                ref={editDialogRef}
-                className="modal"
-                onClose={handleEditDialogClose}
-                tabIndex={-1}
-            >
-                <div className="modal-box w-11/12 max-w-none sm:max-w-2xl max-h-[90dvh] sm:max-h-[calc(100vh-6rem)] overflow-y-auto overscroll-contain border border-base-content/10 bg-base-200 px-3 sm:px-6 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:pt-6 sm:pb-6 rounded-3xl">
-                    <FormEditFridgeItem
-                        item={selectedEditContext?.item ?? null}
-                        onSubmit={handleEditSubmit}
-                    />
-                </div>
-            </dialog>
+            <FridgeDialog title="Modifier le lot" dialog={editDialogRef} onClose={handleEditDialogClose}>
+                <FormEditFridgeItem item={selectedEditContext?.item ?? null} onSubmit={handleEditSubmit} />
+            </FridgeDialog>
 
-            <dialog
-                ref={deleteDialogRef}
-                className="modal"
+            <FridgeDialog
+                title="Supprimer le lot ?"
+                dialog={deleteDialogRef}
                 onClose={handleDeleteDialogClose}
-                tabIndex={-1}
             >
-                <div className="modal-box w-11/12 max-w-md rounded-3xl border border-base-content/10 bg-base-200 p-6">
-                    <h3 className="text-lg font-semibold">Supprimer l'article ?</h3>
-                    <p className="mt-2 text-sm opacity-80">
-                        Cette action est définitive.
-                        {selectedDeleteContext ? (
-                            <>
-                                {" "}
-                                L'article "{selectedDeleteContext.item.product_name}" sera
-                                retiré du frigo.
-                            </>
-                        ) : null}
-                    </p>
-
-                    <div className="mt-5 flex items-center justify-end gap-3">
-                        <button
-                            type="button"
-                            className="btn btn-ghost"
-                            onClick={closeDeleteDialog}
-                        >
-                            Annuler
-                        </button>
-                        <button
-                            type="button"
-                            className="btn btn-error"
-                            onClick={() => {
-                                void confirmDeleteFridgeProduct();
-                            }}
-                        >
-                            Supprimer
-                        </button>
+                {selectedDeleteContext && (
+                    <div className="rounded-2xl bg-base-100 p-4 space-y-1">
+                        <p className="font-semibold">
+                            {selectedDeleteContext.item.product_name} × {selectedDeleteContext.item.quantity}
+                        </p>
+                        <p className="text-sm">
+                            {selectedDeleteContext.item.expiration_date?.split("-").reverse().join("/") ??
+                                "Sans date"}
+                        </p>
                     </div>
+                )}
+                <p className="mt-3 text-sm">
+                    Le lot entier sera retiré du frigo. Cette action est définitive.
+                </p>
+                {deleteError && (
+                    <p role="alert" className="text-error text-sm">
+                        {deleteError}
+                    </p>
+                )}
+                <div aria-busy={deleting} className="mt-5 flex flex-wrap items-center justify-end gap-3">
+                    <button
+                        type="button"
+                        disabled={deleting}
+                        className="btn btn-ghost"
+                        onClick={closeDeleteDialog}
+                    >
+                        Annuler
+                    </button>
+                    <button
+                        type="button"
+                        disabled={deleting}
+                        className="btn btn-error"
+                        onClick={() => void confirmDeleteFridgeProduct()}
+                    >
+                        {deleting ? "Suppression…" : "Supprimer le lot"}
+                    </button>
                 </div>
-            </dialog>
+            </FridgeDialog>
         </div>
     );
 }
