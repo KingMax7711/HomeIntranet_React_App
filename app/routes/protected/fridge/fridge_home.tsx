@@ -1,3 +1,4 @@
+import { useLocation } from "react-router";
 import FridgeDialog from "~/components/fridge_components/FridgeDialog";
 import {
     CalendarMinus,
@@ -357,7 +358,18 @@ function HouseInventory({ houseId }: { houseId: number | null }) {
 
     const [query, setQuery] = useState("");
     const [selected, setSelected] = useState<number | null>(null);
-    const [filter, setFilter] = useState<"all" | "soon" | "expired">("all");
+    const action = useLocation().state?.fridgeAction;
+    const [filter, setFilter] = useState<"all" | "soon" | "expired">(
+        action === "soon" || action === "expired" ? action : "all",
+    );
+    const openedFromHome = useRef(false);
+    useEffect(() => {
+        if (!inventory || openedFromHome.current) return;
+        openedFromHome.current = true;
+        if (action === "manage" && !fridgeRecaps.length) handleGlobalEditFridge();
+        if (action === "add" && fridgeRecaps.length) handleGlobalAddArticle();
+        if (action === "import" && fridgeRecaps.length && next) handleImportFromShoppingList(next.id);
+    }, [inventory, action, next, fridgeRecaps.length]);
     const [today, setToday] = useState(() => calendarDay(new Date()));
     useEffect(() => {
         const update = () => setToday(calendarDay(new Date()));
