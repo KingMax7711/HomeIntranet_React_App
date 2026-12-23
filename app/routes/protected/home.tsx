@@ -5,7 +5,7 @@ import { useState, useEffect } from "react";
 import UserCard from "~/components/home_components/UserCard";
 import HouseCard from "~/components/home_components/HouseCard";
 import ShoppingRecapCard from "~/components/home_components/ShoppingRecapCard";
-import FridgeComingSoonCard from "~/components/home_components/FridgeComingSoonCard";
+import FridgeHomeCard from "~/components/home_components/FridgeHomeCard";
 import { apiClient } from "~/api/apiClient";
 import axios from "axios";
 
@@ -175,7 +175,7 @@ export default function Home() {
                 />
             </div>
             <ShoppingRecapCard shoppingRecap={localShoppingRecap} />
-            <FridgeComingSoonCard />
+            {user && <FridgeHomeCard key={`${user.id}:${user.house_id}`} houseId={user.house_id} />}
         </div>
     );
 }
