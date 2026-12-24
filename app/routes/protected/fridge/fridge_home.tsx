@@ -500,9 +500,9 @@ function HouseInventory({ houseId }: { houseId: number | null }) {
                     </div>
                 )}
                 {next && fridgeRecaps.length > 0 && !hidden && (
-                    <div className="flex flex-wrap gap-3 items-center p-4 bg-primary/5 border border-primary/15 rounded-box">
+                    <div className="relative flex flex-wrap gap-3 items-center p-4 sm:pr-14 bg-primary/5 border border-primary/15 rounded-box">
                         <ShoppingBag className="text-primary" />
-                        <div className="flex-1 min-w-40">
+                        <div className="flex-1 min-w-0 basis-48 pr-9 sm:pr-0">
                             <h2 className="font-bold">
                                 {next.remaining} produit{next.remaining > 1 ? "s" : ""} à ranger
                             </h2>
@@ -526,11 +526,11 @@ function HouseInventory({ houseId }: { houseId: number | null }) {
                             Ignorer
                         </button>
                         <button
-                            className="btn btn-ghost btn-circle btn-sm min-h-10"
+                            className="btn btn-ghost btn-circle absolute top-1 right-1 size-11"
                             aria-label="Plus tard"
                             onClick={() => setHidden(true)}
                         >
-                            ✕
+                            <X size={18} />
                         </button>
                     </div>
                 )}
