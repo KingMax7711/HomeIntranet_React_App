@@ -1,3 +1,4 @@
+import { capitalizeFirstLetter } from "~/tools/formater";
 import { notificationDestination } from "~/tools/notification-targets";
 import { ArrowRight, Bell, BellOff, CheckCheck, House,
     MailOpen, Refrigerator, ShoppingBasket } from "lucide-react";
@@ -48,7 +49,11 @@ export function NotificationEntry({ item, close }: { item: InboxItem; close?: ()
                 </span>
                 <span className="min-w-0 [overflow-wrap:anywhere]">
                     <span className={`block text-sm ${unread ? "font-bold" : "font-medium"}`}>{item.title}</span>
-                    <span className="mt-1 mb-1.5 block text-xs leading-relaxed opacity-80">{item.message}</span>
+                    <span className="mt-1 mb-1.5 block text-xs leading-relaxed opacity-80">
+                        {item.module === "house" || item.module === "shopping"
+                            ? capitalizeFirstLetter(item.message)
+                            : item.message}
+                    </span>
                     <span className="block text-xs opacity-70">{label} · <time dateTime={item.created_at}
                         title={date.toLocaleString("fr-FR")}>{relativeTime(date)}</time></span>
                 </span>
