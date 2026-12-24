@@ -335,7 +335,7 @@ export default function FormAddFridgeItem({ fridges, onCreated, onCloseRequested
                                                     }}
                                                 >
                                                     <span className="font-medium">
-                                                        {product.name}
+                                                        {capitalizeAllWords(product.name)}
                                                         {product.category && <span className="block text-xs font-normal opacity-70">{product.category}</span>}
                                                     </span>
                                                 </button>

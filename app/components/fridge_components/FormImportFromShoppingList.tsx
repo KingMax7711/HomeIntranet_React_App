@@ -1,3 +1,4 @@
+import { capitalizeAllWords } from "~/tools/formater";
 import axios from "axios";
 import { useEffect, useState } from "react";
 import { apiClient } from "~/api/apiClient";
@@ -182,7 +183,7 @@ export default function FormImportFromShoppingList({
                                             update(row, { action: event.target.checked ? "import" : "later" })
                                         }
                                     />
-                                    {row.name} × {row.quantity}
+                                    {capitalizeAllWords(row.name)} × {row.quantity}
                                 </label>
                                 {!row.ignored && (
                                     <button

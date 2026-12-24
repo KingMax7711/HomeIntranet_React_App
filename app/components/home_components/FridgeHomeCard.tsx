@@ -158,7 +158,7 @@ export function FridgeSummary({ summary }: { summary: Summary }) {
                                         <span className="min-w-0 flex-1">
                                             <span className="block font-medium">{label}</span>
                                             {names && names.length > 0 && (
-                                                <span className="mt-1 block text-sm text-base-content/75 [overflow-wrap:anywhere]">
+                                                <span className="mt-1 block capitalize text-sm text-base-content/75 [overflow-wrap:anywhere]">
                                                     {names.slice(0, 3).join(", ")}{names.length > 3 && "…"}
                                                 </span>
                                             )}

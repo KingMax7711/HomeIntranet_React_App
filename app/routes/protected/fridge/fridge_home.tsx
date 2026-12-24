@@ -1,3 +1,4 @@
+import { capitalizeAllWords } from "~/tools/formater";
 import { useLocation } from "react-router";
 import FridgeDialog from "~/components/fridge_components/FridgeDialog";
 import {
@@ -730,7 +731,7 @@ function HouseInventory({ houseId }: { houseId: number | null }) {
                 {selectedDeleteContext && (
                     <div className="rounded-2xl bg-base-100 p-4 space-y-1">
                         <p className="font-semibold">
-                            {selectedDeleteContext.item.product_name} × {selectedDeleteContext.item.quantity}
+                            {capitalizeAllWords(selectedDeleteContext.item.product_name)} × {selectedDeleteContext.item.quantity}
                         </p>
                         <p className="text-sm">
                             {selectedDeleteContext.item.expiration_date?.split("-").reverse().join("/") ??

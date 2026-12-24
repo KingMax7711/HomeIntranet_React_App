@@ -1,3 +1,4 @@
+import { capitalizeAllWords } from "~/tools/formater";
 import FridgeDialog from "./FridgeDialog";
 import type { StockExit } from "~/types/fridges";
 import { useShoppingListStore } from "~/stores/shopping_list";
@@ -152,11 +153,11 @@ export default function FridgeHistory({ last, dismiss, onRefresh }: Props) {
                 >
                     <span className="flex-1 min-w-24 break-words">
                         {last?.action === "low" ? (
-                            <strong>{last.name} · Presque fini</strong>
+                            <strong>{capitalizeAllWords(last.name)} · Presque fini</strong>
                         ) : (
                             last && (
                                 <strong>
-                                    {last.name} · −{last.quantity}{" "}
+                                    {capitalizeAllWords(last.name)} · −{last.quantity}{" "}
                                     {last.action === "discard" ? "jeté" : "consommé"}
                                     {last.quantity > 1 ? "s" : ""}
                                 </strong>
@@ -272,7 +273,7 @@ export default function FridgeHistory({ last, dismiss, onRefresh }: Props) {
                                 className="p-4 space-y-1 bg-base-100 rounded-2xl border border-base-content/10 shadow-sm"
                             >
                                 <div className="flex justify-between gap-2 font-semibold">
-                                    <span className="min-w-0 break-words">{m.product}</span>
+                                    <span className="min-w-0 break-words">{capitalizeAllWords(m.product)}</span>
                                     {!!m.delta && (
                                         <span className="badge badge-secondary">
                                             {m.delta > 0 ? "+" : ""}

@@ -1,3 +1,4 @@
+import { capitalizeAllWords } from "~/tools/formater";
 import { RestockSettings } from "./RestockSettings";
 import type { StockExit } from "~/types/fridges";
 import { LotControls, StockMeter } from "./LotControls";
@@ -62,7 +63,7 @@ export default function FridgeRecapCard({
 
     const [expanded, setExpanded] = useState(false);
     const target = quickLot(products, today);
-    const name = products[0].product_name;
+    const name = capitalizeAllWords(products[0].product_name);
     const multi = products.length > 1;
     const dialog = useRef<HTMLDialogElement>(null);
     const open = () => setExpanded(true);
