@@ -3,7 +3,7 @@ import FridgeDialog from "./FridgeDialog";
 import type { StockExit } from "~/types/fridges";
 import { useShoppingListStore } from "~/stores/shopping_list";
 import { useEffect, useRef, useState } from "react";
-import { History, Undo2, X } from "lucide-react";
+import { History, Minus, Plus, Undo2, X } from "lucide-react";
 import axios from "axios";
 import { apiClient } from "~/api/apiClient";
 
@@ -57,6 +57,11 @@ export default function FridgeHistory({ last, dismiss, onRefresh }: Props) {
     const [handled, setHandled] = useState<number | null>(null);
     const offer = last && last.id !== handled && last.restock?.status !== "existing" ? last.restock : null;
     const serial = useRef(0);
+    const maxPacks = offer ? Math.floor(2147483647 / offer.units_per_package) : 1;
+
+    function adjust(delta: number) {
+        setPacks(value => String(Math.max(1, Math.min(maxPacks, Math.trunc(Number(value)) + delta))));
+    }
 
     useEffect(() => {
         if (!last) return;
@@ -174,25 +179,50 @@ export default function FridgeHistory({ last, dismiss, onRefresh }: Props) {
                         >
                             <p>
                                 {offer.remaining
-                                    ? `Stock faible · ${offer.remaining} en réserve`
+                                    ? `Il en reste ${offer.remaining} en réserve. En racheter ?`
                                     : last?.action === "low"
-                                      ? "C’est le dernier contenant de la maison. En racheter ?"
-                                      : "Stock épuisé dans la maison"}
+                                      ? "Il n’en reste presque plus. En racheter ?"
+                                      : "Il n’en reste plus. En racheter ?"}
                             </p>
-                            <label className="flex gap-2 flex-wrap items-center">
-                                {offer.units_per_package > 1
-                                    ? `Paquets de ${offer.units_per_package}`
-                                    : "Quantité à acheter"}
-                                <input
-                                    type="number"
-                                    min="1"
-                                    max={Math.floor(2147483647 / offer.units_per_package)}
-                                    required
-                                    value={packs}
-                                    onChange={(e) => setPacks(e.target.value)}
-                                    className="input bg-base-100 text-base-content w-24"
-                                />
-                            </label>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <label htmlFor="restock-packs" className="text-sm font-medium">
+                                    {offer.units_per_package > 1
+                                        ? `Paquets de ${offer.units_per_package}`
+                                        : "Quantité à acheter"}
+                                </label>
+                                <div className="inline-flex items-center rounded-xl bg-base-100 border border-primary/20 focus-within:ring-2 focus-within:ring-primary">
+                                    <button
+                                        type="button"
+                                        aria-label="Augmenter la quantité"
+                                        className="btn btn-ghost size-11 text-primary"
+                                        disabled={busy || Number(packs) >= maxPacks}
+                                        onClick={() => adjust(1)}
+                                    >
+                                        <Plus size={18} />
+                                    </button>
+                                    <input
+                                        id="restock-packs"
+                                        type="number"
+                                        inputMode="numeric"
+                                        min={1}
+                                        max={maxPacks}
+                                        required
+                                        disabled={busy}
+                                        value={packs}
+                                        onChange={(e) => setPacks(e.target.value)}
+                                        className="w-16 border-x border-base-content/15 text-center text-base font-semibold tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+                                    />
+                                    <button
+                                        type="button"
+                                        aria-label="Diminuer la quantité"
+                                        className="btn btn-ghost size-11 text-primary"
+                                        disabled={busy || Number(packs) <= 1}
+                                        onClick={() => adjust(-1)}
+                                    >
+                                        <Minus size={18} />
+                                    </button>
+                                </div>
+                            </div>
                             {offer.status === "create" && (
                                 <p className="text-sm">
                                     La nouvelle liste inclura aussi les articles récurrents.
