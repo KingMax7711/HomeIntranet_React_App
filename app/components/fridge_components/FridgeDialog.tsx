@@ -2,13 +2,14 @@ import { X } from "lucide-react";
 import { useId, type ReactNode, type RefObject } from "react";
 
 type Props = {
+    wide?: boolean;
     title: string;
     dialog: RefObject<HTMLDialogElement | null>;
     children: ReactNode;
     onClose?: () => void;
 };
 
-export default function FridgeDialog({ title, dialog, children, onClose }: Props) {
+export default function FridgeDialog({ title, dialog, children, onClose, wide }: Props) {
     const heading = useId();
     const pending = () => dialog.current?.querySelector('[aria-busy="true"]');
     return (
@@ -21,7 +22,7 @@ export default function FridgeDialog({ title, dialog, children, onClose }: Props
                 if (pending()) event.preventDefault();
             }}
         >
-            <div className="modal-box w-[94%] max-w-[35rem] max-h-[88dvh] overflow-y-auto overscroll-contain rounded-[18px] bg-base-200 p-0 shadow-2xl scroll-pt-20 scroll-pb-20">
+            <div className={`modal-box w-[94%] ${wide ? "max-w-[76rem] max-lg:max-w-[38rem]" : "max-w-[35rem]"} max-h-[88dvh] overflow-y-auto overscroll-contain rounded-[18px] bg-base-200 p-0 shadow-2xl scroll-pt-20 scroll-pb-20`}>
                 <header className="sticky top-0 z-40 flex items-center justify-between gap-3 bg-base-200 px-4 sm:px-5 py-3 border-b border-base-content/10">
                     <h2
                         id={heading}
