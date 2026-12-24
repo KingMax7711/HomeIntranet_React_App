@@ -74,7 +74,7 @@ export function RestockSettings({ productId }: { productId: number }) {
                             disabled={busy}
                             onChange={(e) => setEnabled(e.target.checked)}
                         />
-                        Activer pour la maison
+                        Activer pour cet article
                     </label>
                     {enabled && (
                         <label className="flex items-center justify-between gap-2 flex-wrap text-sm">
