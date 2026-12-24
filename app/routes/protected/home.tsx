@@ -157,7 +157,7 @@ export default function Home() {
 
     return (
         <div className="grid md:grid-cols-3 gap-6 md:px-10 flex-1">
-            <div className="flex flex-col gap-8">
+            <div className="order-last md:order-none flex flex-col gap-8">
                 <UserCard user={user} />
                 <HouseCard
                     user={user}
