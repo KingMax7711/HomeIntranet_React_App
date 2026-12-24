@@ -1,9 +1,10 @@
+import { useLocation } from "react-router";
 import type { User } from "~/types/domain";
 import { apiClient } from "~/api/apiClient";
 import { useState, useEffect } from "react";
 import axios from "axios";
 import { capitalizeAllWords } from "~/tools/formater";
-import { House, Users, Copy } from "lucide-react";
+import { House, Copy } from "lucide-react";
 
 type HouseDetailed = {
     id: number;
@@ -40,10 +41,17 @@ export default function HouseCard({
     onChangeName: (name: string) => void;
     houseCardError: string | null;
 }) {
+    const location = useLocation();
     const [house, setHouse] = useState<HouseDetailed | null>(null);
     const [houseStatus, setHouseStatus] = useState<
         "idle" | "loading" | "loaded" | "none" | "error"
     >("idle");
+
+    useEffect(() => {
+        if (location.hash === "#membres" && houseStatus === "loaded") {
+            document.getElementById("membres")?.focus();
+        }
+    }, [location.key, location.hash, houseStatus]);
 
     useEffect(() => {
         if (!user) {
@@ -180,7 +188,7 @@ export default function HouseCard({
                             </h3>
                             <span className="text-sm opacity-70">ID: #{house.id}</span>
                         </div>
-                        <p className="font-medium mb-2">Membres:</p>
+                        <h4 id="membres" tabIndex={-1} className="font-medium mb-2 scroll-mt-24 rounded focus:ring-2 focus:ring-primary">Membres</h4>
                         <ul className="list mb-4 bg-base-100 p-3 rounded-3xl max-h-48 overflow-y-auto">
                             {house.members.map((member) => (
                                 <li

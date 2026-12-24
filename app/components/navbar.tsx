@@ -1,3 +1,4 @@
+import NotificationBell from "./notification-bell";
 import {
     CircleUserRound,
     House,
@@ -85,7 +86,7 @@ export default function Navbar() {
     };
 
     return (
-        <div className="navbar bg-base-100">
+        <div className="navbar relative bg-base-100 max-sm:px-1">
             <div className="navbar-start">
                 <div className="">
                     <button
@@ -100,13 +101,13 @@ export default function Navbar() {
                         onClick={() => navigate("/")}
                         aria-label="Accueil"
                     >
-                        <img src={logo} alt="Logo" className="w-11 h-11" />
+                        <img src={logo} alt="Logo" className="size-8 sm:size-11" />
                     </button>
                 </div>
             </div>
             <div className="navbar-center">
-                <div className="container px-2 rounded-full bg-base-300">
-                    <ul className="menu menu-horizontal px-1">
+                <div className="container sm:px-2 rounded-full bg-base-300">
+                    <ul className="menu menu-horizontal px-1 max-sm:[&_button]:btn-sm max-sm:[&_svg]:size-5">
                         <li>
                             <button
                                 onClick={() => navigate("/")}
@@ -155,9 +156,10 @@ export default function Navbar() {
                     </ul>
                 </div>
             </div>
-            <div className="navbar-end">
+            <div className="navbar-end gap-1">
+                {user?.house_id != null && <NotificationBell key={user.id + ":" + user.house_id} />}
                 <div className="dropdown dropdown-end dropdown-bottom">
-                    <div tabIndex={0} role="button" className="btn btn-circle avatar">
+                    <div tabIndex={0} role="button" className="btn btn-circle avatar max-sm:btn-sm">
                         <CircleUserRound className="w-6 h-6" />
                     </div>
                     <div

@@ -60,6 +60,7 @@ const formatCurrencyEUR = (value: number) => {
 
 export default function ShoppingListInfo({
     view,
+    starting,
     onStartShopping,
     onCreateFreshList,
     onCreateFromLast,
@@ -68,6 +69,7 @@ export default function ShoppingListInfo({
     onMallChange,
 }: {
     view: ShoppingListView | null;
+    starting: boolean;
     onStartShopping: () => void;
     onCreateFreshList: () => void;
     onCreateFromLast: () => void;
@@ -238,12 +240,13 @@ export default function ShoppingListInfo({
                     <button
                         type="button"
                         className="btn btn-primary w-full"
+                        disabled={starting || view.status !== "preparation"}
                         onClick={() => {
                             setConfirmCountdown(3);
                             confirmDialogRef.current?.showModal();
                         }}
                     >
-                        Démarrer les courses
+                        {starting ? "Vérification de la liste…" : "Démarrer les courses"}
                     </button>
                 </div>
             </div>
@@ -264,7 +267,7 @@ export default function ShoppingListInfo({
                             <button
                                 type="button"
                                 className="btn btn-primary flex-1"
-                                disabled={confirmCountdown > 0}
+                                disabled={starting || confirmCountdown > 0}
                                 onClick={() => {
                                     confirmDialogRef.current?.close();
                                     onStartShopping();

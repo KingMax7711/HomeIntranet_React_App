@@ -1,7 +1,9 @@
 import type { Route } from "./+types/settings";
 import { useEffect, useState } from "react";
 import axios from "axios";
-import { Eye, EyeOff } from "lucide-react";
+import { Link, useSearchParams } from "react-router";
+import NotificationPreferences from "~/components/notification-preferences";
+import { Bell, Eye, EyeOff, MonitorSmartphone, ShieldCheck, UserRound } from "lucide-react";
 import { apiClient } from "~/api/apiClient";
 import { useAuthStore } from "../../stores/auth";
 import { capitalizeFirstLetter, formatDate } from "~/tools/formater";
@@ -191,333 +193,149 @@ export default function Settings() {
         : "Utilisateur";
     const roleLabel = user?.privileges === "owner" ? "Propriétaire" : "Utilisateur";
 
+    const [params] = useSearchParams();
+    const requested = params.get("section");
+    const section = requested === "notifications" || requested === "securite" ? requested : "profil";
+    useEffect(() => {
+        if (section === "securite") return;
+        setCurrentPassword("");
+        setNewPassword("");
+        setConfirmPassword("");
+        setShowCurrentPassword(false);
+        setShowNewPassword(false);
+        setShowConfirmPassword(false);
+        setPasswordError(null);
+        setPasswordMessage(null);
+    }, [section]);
+
+    const sections = [
+        { id: "profil", label: "Profil", icon: UserRound },
+        { id: "notifications", label: "Notifications", icon: Bell },
+        { id: "securite", label: "Sécurité", icon: ShieldCheck },
+    ];
+
     return (
-        <div className="mx-auto w-full max-w-7xl px-4 md:px-6 flex-1">
-            <div className="grid md:grid-cols-3 gap-5">
-                <div className="md:col-span-1 flex flex-col gap-5">
-                    <div className="card bg-base-200 shadow">
-                        <div className="card-body p-4 gap-3">
-                            <h2 className="card-title text-lg">Mon compte</h2>
-                            {user ? (
-                                <>
-                                    <div className="flex items-center gap-2 min-w-0">
-                                        <p className="font-semibold truncate">
-                                            {fullName}
-                                        </p>
-                                        <span className="badge badge-ghost badge-outline badge-sm opacity-70">
-                                            #{user.id}
-                                        </span>
-                                    </div>
-                                    <div className="grid grid-cols-1 gap-2">
-                                        <div className="flex items-center justify-between gap-3">
-                                            <span className="text-sm opacity-70">
-                                                Email
-                                            </span>
-                                            <span className="font-medium truncate text-right">
-                                                {user.email}
-                                            </span>
-                                        </div>
-                                        <div className="flex items-center justify-between gap-3">
-                                            <span className="text-sm opacity-70">
-                                                Inscription
-                                            </span>
-                                            <span className="font-medium">
-                                                {formatDate(user.inscription_date ?? "")}
-                                            </span>
-                                        </div>
-                                        <div className="flex items-center justify-between gap-3">
-                                            <span className="text-sm opacity-70">
-                                                Rôle
-                                            </span>
-                                            <span className="font-medium">
-                                                {roleLabel}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </>
-                            ) : (
-                                <p className="opacity-70">Aucun utilisateur connecté</p>
-                            )}
+        <main className="mx-auto my-8 w-[94%] max-w-5xl flex-1">
+            <h1 className="mb-5 text-3xl font-bold tracking-tight">Paramètres</h1>
+            <div className="grid items-start gap-5 lg:grid-cols-[270px_minmax(0,1fr)]">
+                <aside className="min-w-0 space-y-4 rounded-2xl bg-base-200 p-3 shadow-md sm:p-4">
+                    <div className="flex items-center gap-3 px-1">
+                        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 font-bold uppercase text-primary">
+                            {user?.first_name?.[0]}{user?.last_name?.[0]}
+                        </span>
+                        <div className="min-w-0">
+                            <p className="truncate font-bold">{fullName}</p>
+                            <p className="truncate text-sm opacity-70" title={user?.email}>{user?.email}</p>
                         </div>
                     </div>
-                </div>
-
-                <div className="md:col-span-2 flex flex-col gap-5">
-                    <div className="card bg-base-200 shadow">
-                        <div className="card-body p-4 gap-4">
-                            <h2 className="card-title text-lg">Modifier le profil</h2>
-                            <div className="grid md:grid-cols-2 gap-4">
-                                <div className="form-control">
-                                    <label className="label">
-                                        <span className="label-text">Prénom</span>
-                                    </label>
-                                    <input
-                                        type="text"
-                                        className="input input-bordered w-full"
-                                        autoComplete="given-name"
-                                        placeholder="Votre prénom"
-                                        minLength={2}
-                                        value={firstName}
-                                        onChange={(e) => setFirstName(e.target.value)}
-                                    />
-                                    {trimmedFirstName.length > 0 &&
-                                        trimmedFirstName.length < 2 && (
-                                            <label className="label py-1">
-                                                <span className="label-text-alt text-error">
-                                                    2 caractères minimum
-                                                </span>
-                                            </label>
-                                        )}
+                    <nav aria-label="Rubriques des paramètres" className="grid grid-cols-3 gap-1 rounded-xl bg-base-300 p-1 lg:grid-cols-1">
+                        {sections.map(({ id, label, icon: Icon }) => (
+                            <Link key={id} to={id === "profil" ? "/settings" : "/settings?section=" + id}
+                                aria-current={section === id ? "page" : undefined}
+                                className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2.5 text-xs font-semibold hover:bg-base-100/60 aria-[current=page]:bg-base-100 aria-[current=page]:text-primary aria-[current=page]:shadow-sm sm:flex-row sm:gap-2 sm:text-sm lg:justify-start lg:px-3">
+                                <Icon size={18} /> {label}
+                            </Link>
+                        ))}
+                    </nav>
+                </aside>
+                <section className="min-w-0 space-y-5 rounded-2xl bg-base-200 p-4 shadow-md sm:p-6">
+                    {section === "notifications" && <NotificationPreferences key={user?.id} />}
+                    {section === "profil" && <>
+                        <h2 className="flex items-center gap-2 text-xl font-bold">
+                            <UserRound size={21} className="text-primary" /> Mon profil
+                        </h2>
+                        {user && <dl className="divide-y divide-base-300 rounded-xl border border-base-300 bg-base-100 px-4 text-sm">
+                            {[
+                                ["Identifiant", "#" + user.id],
+                                ["Adresse e-mail", user.email],
+                                ["Inscription", formatDate(user.inscription_date ?? "")],
+                                ["Rôle", roleLabel],
+                            ].map(([label, value]) => (
+                                <div key={label} className="flex flex-wrap justify-between gap-2 py-3">
+                                    <dt className="opacity-70">{label}</dt>
+                                    <dd className="font-medium [overflow-wrap:anywhere]">{value}</dd>
                                 </div>
-                                <div className="form-control">
-                                    <label className="label">
-                                        <span className="label-text">Nom</span>
-                                    </label>
-                                    <input
-                                        type="text"
-                                        className="input input-bordered w-full"
-                                        autoComplete="family-name"
-                                        placeholder="Votre nom"
-                                        minLength={2}
-                                        value={lastName}
-                                        onChange={(e) => setLastName(e.target.value)}
-                                    />
-                                    {trimmedLastName.length > 0 &&
-                                        trimmedLastName.length < 2 && (
-                                            <label className="label py-1">
-                                                <span className="label-text-alt text-error">
-                                                    2 caractères minimum
-                                                </span>
-                                            </label>
-                                        )}
-                                </div>
-                            </div>
-                            <div className="card-actions justify-end">
-                                <button
-                                    className="btn btn-primary"
-                                    onClick={handleUpdateProfile}
-                                    disabled={isProfileButtonDisabled}
-                                >
-                                    {isUpdatingProfile && (
-                                        <span className="loading loading-spinner loading-xs" />
-                                    )}
-                                    Enregistrer le profil
-                                </button>
-                            </div>
-                            {profileMessage && (
-                                <p className="text-success text-sm">{profileMessage}</p>
-                            )}
-                            {profileError && (
-                                <p className="text-error text-sm">{profileError}</p>
-                            )}
+                            ))}
+                        </dl>}
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            {[
+                                { label: "Prénom", value: firstName, update: setFirstName, complete: "given-name" },
+                                { label: "Nom", value: lastName, update: setLastName, complete: "family-name" },
+                            ].map(({ label, value, update, complete }) => (
+                                <label key={complete} className="min-w-0 space-y-1.5 text-sm font-medium">
+                                    <span>{label}</span>
+                                    <input type="text" className="input w-full rounded-xl" autoComplete={complete}
+                                        minLength={2} placeholder={label} value={value}
+                                        onChange={event => update(event.target.value)} />
+                                    {value.trim().length === 1 && <span className="text-xs text-error">2 caractères minimum</span>}
+                                </label>
+                            ))}
                         </div>
-                    </div>
-
-                    <div className="card bg-base-200 shadow">
-                        <div className="card-body p-4 gap-4">
-                            <h2 className="card-title text-lg">
-                                Changer le mot de passe
-                            </h2>
-                            <div className="grid md:grid-cols-3 gap-4">
-                                <div className="form-control">
-                                    <label className="label">
-                                        <span className="label-text">
-                                            Mot de passe actuel
-                                        </span>
-                                    </label>
+                        {profileMessage && <p role="status" className="text-sm">{profileMessage}</p>}
+                        {profileError && <p role="alert" className="text-sm text-error">{profileError}</p>}
+                        <div className="flex justify-end">
+                            <button className="btn btn-primary" onClick={handleUpdateProfile} disabled={isProfileButtonDisabled}>
+                                {isUpdatingProfile && <span className="loading loading-spinner loading-xs" />}
+                                Enregistrer le profil
+                            </button>
+                        </div>
+                    </>}
+                    {section === "securite" && <>
+                        <h2 className="flex items-center gap-2 text-xl font-bold">
+                            <ShieldCheck size={21} className="text-primary" /> Sécurité
+                        </h2>
+                        <h3 className="text-xs font-bold tracking-wider uppercase opacity-70">Changer le mot de passe</h3>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            {[
+                                { id: "current", label: "Mot de passe actuel", value: currentPassword,
+                                    update: setCurrentPassword, visible: showCurrentPassword, toggle: setShowCurrentPassword },
+                                { id: "new", label: "Nouveau mot de passe", value: newPassword,
+                                    update: setNewPassword, visible: showNewPassword, toggle: setShowNewPassword },
+                                { id: "confirm", label: "Confirmer le mot de passe", value: confirmPassword,
+                                    update: setConfirmPassword, visible: showConfirmPassword, toggle: setShowConfirmPassword },
+                            ].map(({ id, label, value, update, visible, toggle }) => (
+                                <div key={id} className="min-w-0 space-y-1.5 text-sm sm:first:col-span-2">
+                                    <label className="font-medium" htmlFor={id}>{label}</label>
                                     <div className="relative">
-                                        <input
-                                            type={
-                                                showCurrentPassword ? "text" : "password"
-                                            }
-                                            className="input input-bordered w-full pr-12"
-                                            placeholder="Mot de passe actuel"
-                                            autoComplete="current-password"
-                                            minLength={6}
-                                            value={currentPassword}
-                                            onChange={(e) =>
-                                                setCurrentPassword(e.target.value)
-                                            }
-                                        />
-                                        <button
-                                            type="button"
-                                            className="btn btn-ghost btn-xs absolute right-2 top-1/2 -translate-y-1/2"
-                                            onClick={() =>
-                                                setShowCurrentPassword((prev) => !prev)
-                                            }
-                                            aria-label={
-                                                showCurrentPassword
-                                                    ? "Masquer le mot de passe actuel"
-                                                    : "Afficher le mot de passe actuel"
-                                            }
-                                        >
-                                            {showCurrentPassword ? (
-                                                <EyeOff size={16} />
-                                            ) : (
-                                                <Eye size={16} />
-                                            )}
-                                        </button>
-                                    </div>{" "}
-                                    {currentPassword.length > 0 &&
-                                        currentPassword.length < 6 && (
-                                            <label className="label py-1">
-                                                <span className="label-text-alt text-error">
-                                                    6 caractères minimum
-                                                </span>
-                                            </label>
-                                        )}{" "}
-                                </div>
-                                <div className="form-control">
-                                    <label className="label">
-                                        <span className="label-text">
-                                            Nouveau mot de passe
-                                        </span>
-                                    </label>
-                                    <div className="relative">
-                                        <input
-                                            type={showNewPassword ? "text" : "password"}
-                                            className="input input-bordered w-full pr-12"
-                                            placeholder="Nouveau mot de passe"
-                                            autoComplete="new-password"
-                                            minLength={6}
-                                            value={newPassword}
-                                            onChange={(e) =>
-                                                setNewPassword(e.target.value)
-                                            }
-                                        />
-                                        <button
-                                            type="button"
-                                            className="btn btn-ghost btn-xs absolute right-2 top-1/2 -translate-y-1/2"
-                                            onClick={() =>
-                                                setShowNewPassword((prev) => !prev)
-                                            }
-                                            aria-label={
-                                                showNewPassword
-                                                    ? "Masquer le nouveau mot de passe"
-                                                    : "Afficher le nouveau mot de passe"
-                                            }
-                                        >
-                                            {showNewPassword ? (
-                                                <EyeOff size={16} />
-                                            ) : (
-                                                <Eye size={16} />
-                                            )}
-                                        </button>
-                                    </div>{" "}
-                                    {newPassword.length > 0 && newPassword.length < 6 && (
-                                        <label className="label py-1">
-                                            <span className="label-text-alt text-error">
-                                                6 caractères minimum
-                                            </span>
-                                        </label>
-                                    )}{" "}
-                                </div>
-                                <div className="form-control">
-                                    <label className="label">
-                                        <span className="label-text">
-                                            Confirmer le mot de passe
-                                        </span>
-                                    </label>
-                                    <div className="relative">
-                                        <input
-                                            type={
-                                                showConfirmPassword ? "text" : "password"
-                                            }
-                                            className="input input-bordered w-full pr-12"
-                                            placeholder="Confirmer"
-                                            autoComplete="new-password"
-                                            minLength={6}
-                                            value={confirmPassword}
-                                            onChange={(e) =>
-                                                setConfirmPassword(e.target.value)
-                                            }
-                                        />
-                                        <button
-                                            type="button"
-                                            className="btn btn-ghost btn-xs absolute right-2 top-1/2 -translate-y-1/2"
-                                            onClick={() =>
-                                                setShowConfirmPassword((prev) => !prev)
-                                            }
-                                            aria-label={
-                                                showConfirmPassword
-                                                    ? "Masquer la confirmation du mot de passe"
-                                                    : "Afficher la confirmation du mot de passe"
-                                            }
-                                        >
-                                            {showConfirmPassword ? (
-                                                <EyeOff size={16} />
-                                            ) : (
-                                                <Eye size={16} />
-                                            )}
+                                        <input id={id} className="input w-full rounded-xl pr-12"
+                                            type={visible ? "text" : "password"} value={value} minLength={6}
+                                            autoComplete={id === "current" ? "current-password" : "new-password"}
+                                            onChange={event => update(event.target.value)} />
+                                        <button className="btn btn-ghost btn-sm btn-circle absolute top-1/2 right-1 z-10 -translate-y-1/2"
+                                            aria-label={(visible ? "Masquer " : "Afficher ") + label.toLowerCase()}
+                                            onClick={() => toggle(previous => !previous)}>
+                                            {visible ? <EyeOff size={17} /> : <Eye size={17} />}
                                         </button>
                                     </div>
-                                    {confirmPassword.length > 0 &&
-                                        confirmPassword !== newPassword && (
-                                            <label className="label py-1">
-                                                <span className="label-text-alt text-error">
-                                                    Les mots de passe ne correspondent pas
-                                                </span>
-                                            </label>
-                                        )}
-                                    {confirmPassword.length > 0 &&
-                                        confirmPassword.length < 6 &&
-                                        confirmPassword === newPassword && (
-                                            <label className="label py-1">
-                                                <span className="label-text-alt text-error">
-                                                    6 caractères minimum
-                                                </span>
-                                            </label>
-                                        )}
+                                    {value && id === "confirm" && value !== newPassword ?
+                                        <p className="text-xs text-error">Les mots de passe ne correspondent pas.</p> :
+                                        value && value.length < 6 && <p className="text-xs text-error">6 caractères minimum</p>}
                                 </div>
-                            </div>
-                            <div className="card-actions justify-end">
-                                <button
-                                    className="btn btn-secondary"
-                                    onClick={handleUpdatePassword}
-                                    disabled={isPasswordButtonDisabled}
-                                >
-                                    {isUpdatingPassword && (
-                                        <span className="loading loading-spinner loading-xs" />
-                                    )}
-                                    Mettre à jour le mot de passe
-                                </button>
-                            </div>
-                            {passwordMessage && (
-                                <p className="text-success text-sm">{passwordMessage}</p>
-                            )}
-                            {passwordError && (
-                                <p className="text-error text-sm">{passwordError}</p>
-                            )}
+                            ))}
                         </div>
-                    </div>
-
-                    <div className="card bg-base-200 shadow">
-                        <div className="card-body p-4 gap-4">
-                            <h2 className="card-title text-lg">
-                                Autres actions de sécurité
-                            </h2>
-                            <div className="card-actions justify-between">
-                                <button
-                                    className="btn btn-error btn-outline"
-                                    onClick={handleEndAllSessions}
-                                    disabled={isEndingSessions || !user}
-                                >
-                                    {isEndingSessions && (
-                                        <span className="loading loading-spinner loading-xs" />
-                                    )}
-                                    Se déconnecter de tous les appareils
-                                </button>
-                            </div>
-                            {sessionMessage && (
-                                <p className="text-success text-sm">{sessionMessage}</p>
-                            )}
-                            {sessionError && (
-                                <p className="text-error text-sm">{sessionError}</p>
-                            )}
+                        {passwordMessage && <p role="status" className="text-sm">{passwordMessage}</p>}
+                        {passwordError && <p role="alert" className="text-sm text-error">{passwordError}</p>}
+                        <div className="flex justify-end">
+                            <button className="btn btn-primary h-auto py-2" onClick={handleUpdatePassword}
+                                disabled={isPasswordButtonDisabled}>
+                                {isUpdatingPassword && <span className="loading loading-spinner loading-xs" />}
+                                Mettre à jour le mot de passe
+                            </button>
                         </div>
-                    </div>
-                </div>
+                        <div className="space-y-3 rounded-xl border border-base-300 bg-base-100 p-4">
+                            <h3 className="flex items-center gap-2 font-semibold"><MonitorSmartphone size={19} /> Sessions</h3>
+                            <p className="text-sm opacity-75">Cette action ferme toutes tes sessions, y compris celle de cet appareil.</p>
+                            <button className="btn btn-error btn-outline h-auto max-w-full py-2"
+                                onClick={handleEndAllSessions} disabled={isEndingSessions || !user}>
+                                {isEndingSessions && <span className="loading loading-spinner loading-xs" />}
+                                Se déconnecter de tous les appareils
+                            </button>
+                            {sessionMessage && <p role="status" className="text-sm">{sessionMessage}</p>}
+                            {sessionError && <p role="alert" className="text-sm text-error">{sessionError}</p>}
+                        </div>
+                    </>}
+                </section>
             </div>
-        </div>
+        </main>
     );
 }

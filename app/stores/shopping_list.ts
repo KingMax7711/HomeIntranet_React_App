@@ -191,7 +191,7 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
                     return get().view;
                 }
 
-                const derivedEtag = r.etag ?? `"${r.view.version}"`;
+                const derivedEtag = r.etag;
                 set({ view: r.view, etag: derivedEtag, lastSyncAt: Date.now() });
                 get()._setStatus("ready");
                 get()._setEvent("updated");
@@ -232,12 +232,18 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
 
     forceSync: async () => {
         if (!get().enabled) return get().view;
-        if (get()._inFlight) return get()._inFlight;
+        const ongoing = get()._inFlight;
+        if (ongoing) {
+            // Une lecture lancée avant une modification ne peut pas la confirmer.
+            await ongoing.catch(() => null);
+            if (!get().enabled) return null;
+            if (get()._inFlight) return get()._inFlight;
+        }
         log("info", "Force sync liste de courses");
 
         const promise = (async () => {
             set({ error: null });
-            get()._setStatus("syncing");
+            if (!get().view) get()._setStatus("syncing");
             try {
                 const r = await get()._fetchSync({ ignoreEtag: true });
                 if (r.kind === "no-list") {
@@ -255,7 +261,7 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
                     return get().view;
                 }
 
-                const derivedEtag = r.etag ?? `"${r.view.version}"`;
+                const derivedEtag = r.etag;
                 set({ view: r.view, etag: derivedEtag, lastSyncAt: Date.now() });
                 get()._setStatus("ready");
                 get()._setEvent("updated");
