@@ -55,7 +55,7 @@ export function RestockSettings({ productId }: { productId: number }) {
                 onClick={() => void toggle()}
             >
                 <ShoppingBasket size={20} className="shrink-0 text-primary" />
-                <span className="flex-1 font-semibold">Quand proposer de racheter ce produit ?</span>
+                <span className="flex-1 font-semibold">Suggestions de rachat</span>
                 <ChevronDown size={18} className={open ? "rotate-180" : ""} />
             </button>
             {open && (
@@ -66,11 +66,6 @@ export function RestockSettings({ productId }: { productId: number }) {
                         void save();
                     }}
                 >
-                    <p className="text-sm">
-                        Après une sortie ou un passage à « Presque fini », NestBoard peut proposer un rachat.
-                        Le contenant presque fini reste en stock, mais ne compte pas dans la réserve.
-                        L’ajout aux courses demande toujours une confirmation.
-                    </p>
                     <label className="flex items-center gap-3 font-medium">
                         <input
                             type="checkbox"
@@ -79,7 +74,7 @@ export function RestockSettings({ productId }: { productId: number }) {
                             disabled={busy}
                             onChange={(e) => setEnabled(e.target.checked)}
                         />
-                        Activer les suggestions pour la maison
+                        Activer pour la maison
                     </label>
                     {enabled && (
                         <label className="flex items-center justify-between gap-2 flex-wrap text-sm">
@@ -96,17 +91,15 @@ export function RestockSettings({ productId }: { productId: number }) {
                             />
                         </label>
                     )}
-                    <p aria-live="polite" className="rounded-xl bg-primary/5 p-3 text-sm">
-                        {!enabled
-                            ? "Aucune suggestion de rachat pour ce produit."
-                            : threshold === ""
-                              ? "Choisis 0 pour attendre la dernière unité."
-                              : Number(threshold) === 0
-                                ? "La suggestion apparaîtra quand le stock sera épuisé ou quand le dernier contenant passera à « Presque fini »."
-                                : `La suggestion apparaîtra s’il reste ${threshold} unité${Number(threshold) > 1 ? "s" : ""} ou moins en réserve, tous frigos confondus.`}
-                    </p>
-                    <button type="submit" className="btn btn-primary" disabled={busy}>
-                        Enregistrer les préférences
+                    {enabled && (
+                        <p aria-live="polite" className="text-sm text-base-content/75">
+                            {Number(threshold) > 0
+                                ? `Proposer un rachat dès qu’il reste ${threshold} unité${Number(threshold) > 1 ? "s" : ""} ou moins en réserve.`
+                                : "Proposer un rachat quand il n’en reste plus ou presque."}
+                        </p>
+                    )}
+                    <button type="submit" className="btn btn-primary min-h-11 w-full" disabled={busy}>
+                        Enregistrer
                     </button>
                 </form>
             )}
