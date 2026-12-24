@@ -50,7 +50,7 @@ const byDate = (a: FridgeItemLite, b: FridgeItemLite) =>
     (a.expiration_date || "9999-12-31").localeCompare(b.expiration_date || "9999-12-31") ||
     (a.added_at || "").localeCompare(b.added_at || "") ||
     a.id - b.id;
-function groupLots(products: FridgeItemLite[]) {
+export function groupLots(products: FridgeItemLite[]) {
     const groups = new Map<string, FridgeItemLite[]>();
     for (const lot of [...products].sort(byDate)) {
         const key = `${lot.product_id || "lot-" + lot.id}:${lot.tracking_mode}`;

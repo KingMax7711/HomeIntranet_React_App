@@ -1,3 +1,4 @@
+import FridgeExport from "~/components/fridge_components/FridgeExport";
 import { capitalizeAllWords } from "~/tools/formater";
 import { useLocation } from "react-router";
 import FridgeDialog from "~/components/fridge_components/FridgeDialog";
@@ -578,6 +579,17 @@ function HouseInventory({ houseId }: { houseId: number | null }) {
                             </label>
                         )}
                         <FridgeHistory last={lastExit} dismiss={setLastExit} onRefresh={sync.refresh} />
+                        {fridgeRecaps.length > 0 && (
+                            <FridgeExport
+                                key={location.key}
+                                houseId={houseId}
+                                fridges={scopedFridges}
+                                active={active}
+                                fromNotification={!!scope}
+                                today={today}
+                                offline={fridgeRecapsStatus === "recovering"}
+                            />
+                        )}
                         <button className="btn btn-sm min-h-10" onClick={handleGlobalEditFridge}>
                             <Settings2 size={16} />
                             {fridgeRecaps.length ? "Gérer mes frigos" : "Créer un frigo"}
