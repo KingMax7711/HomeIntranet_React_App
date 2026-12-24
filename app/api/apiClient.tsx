@@ -2,6 +2,8 @@ import axios from "axios";
 
 declare module "axios" {
     export interface AxiosRequestConfig {
+        sessionKey?: string;
+        authRetried?: boolean;
         skipAuth?: boolean;
         skipAuthRefresh?: boolean;
     }
@@ -13,6 +15,7 @@ const apiClient = axios.create({
 });
 
 type SetupInterceptorsOptions = {
+    sessionKey: () => string;
     getAccessToken: () => string | undefined;
     refreshAccessToken: () => Promise<string>;
     onForcedLogout?: () => void | Promise<void>;
@@ -41,40 +44,50 @@ export const setupApiInterceptors = (options: SetupInterceptorsOptions) => {
     if (responseInterceptorId !== null)
         apiClient.interceptors.response.eject(responseInterceptorId);
 
-    requestInterceptorId = apiClient.interceptors.request.use((config) => {
-        const cfg = config as any;
-        if (cfg.skipAuth) return config;
+    // Une session peut changer pendant qu'une requête attend le renouvellement.
+    const renewing = new Map<string, Promise<string>>();
+    function renew(key: string) {
+        const pending = renewing.get(key);
+        if (pending) return pending;
+        const request = options.refreshAccessToken().finally(() => renewing.delete(key));
+        renewing.set(key, request);
+        return request;
+    }
 
+    requestInterceptorId = apiClient.interceptors.request.use(config => {
+        if (config.skipAuth) return config;
+        const key = options.sessionKey();
+        if (config.sessionKey !== undefined && config.sessionKey !== key) {
+            throw new axios.CanceledError("Session modifiée");
+        }
+        config.sessionKey = key;
         const token = options.getAccessToken();
-        if (!token) return config;
-
-        if (!config.headers) cfg.headers = {};
-        setAuthHeader(config.headers, token);
+        if (token) setAuthHeader(config.headers, token);
         return config;
     });
 
     responseInterceptorId = apiClient.interceptors.response.use(
-        (res) => res,
-        async (error) => {
-            const status = error?.response?.status as number | undefined;
-            const originalConfig = (error?.config ?? {}) as any;
-
-            // Pas de refresh automatique sur ces requêtes (login/refresh/logout…)
-            if (originalConfig.skipAuthRefresh) throw error;
-
-            if (status !== 401) throw error;
-            if (originalConfig._retry) throw error;
-            originalConfig._retry = true;
-
-            try {
-                const newToken = await options.refreshAccessToken();
-                if (!originalConfig.headers) originalConfig.headers = {};
-                setAuthHeader(originalConfig.headers, newToken);
-                return await apiClient.request(originalConfig);
-            } catch (refreshError) {
-                await options.onForcedLogout?.();
-                throw refreshError;
+        response => response,
+        async error => {
+            const config = error?.config;
+            if (error?.response?.status !== 401 || !config || config.skipAuthRefresh ||
+                config.skipAuth || config.signal?.aborted || config.sessionKey !== options.sessionKey()) {
+                throw error;
             }
+            if (config.authRetried) {
+                await options.onForcedLogout?.();
+                throw error;
+            }
+            config.authRetried = true;
+            const current = options.getAccessToken();
+            // Une autre requête a pu renouveler la session pendant le trajet.
+            if (!current || config.headers?.Authorization === "Bearer " + current) {
+                // Le store d'authentification traite déjà les refus 401/403 du renouvellement.
+                await renew(config.sessionKey);
+            }
+            if (config.signal?.aborted || config.sessionKey !== options.sessionKey()) throw error;
+            setAuthHeader(config.headers, options.getAccessToken() ?? "");
+            return apiClient.request(config);
         },
     );
 };

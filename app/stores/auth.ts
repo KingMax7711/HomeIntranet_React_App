@@ -67,6 +67,8 @@ const getHttpStatus = (e: unknown): number | undefined => {
     return e.response?.status;
 };
 
+let sessionEpoch = 0;
+
 export const useAuthStore = create<AuthState>((set, get) => ({
     token: "",
     user: null,
@@ -81,15 +83,22 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     _setError: (code, message) => set({ error: code ? { code, message } : null }),
     _setEvent: (evt) => set({ lastEvent: evt }),
 
-    setToken: (token) => set({ token }),
+    setToken: (token) => {
+        sessionEpoch++;
+        set({ token, user: null, _inFlight: null });
+    },
     setUser: (user) => set({ user }),
     isAuthenticated: () => get().status === "authenticated" && !!get().user,
-    clearSession: () => set({ token: "", user: null }),
+    clearSession: () => {
+        sessionEpoch++;
+        set({ token: "", user: null, _inFlight: null });
+    },
 
     endSession: async (reason: EndSessionReason = "LOGOUT") => {
         log("info", `Fin de session (${reason})`);
+        sessionEpoch++;
         get().stopHeartbeat();
-        set({ token: "", user: null });
+        set({ token: "", user: null, _inFlight: null });
         if (["FORCED", "TOKEN_VERSION"].includes(reason))
             get()._setStatus("forced-logout");
         else get()._setStatus("unauthenticated");
@@ -101,6 +110,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     },
 
     refreshAccess: async () => {
+        const epoch = sessionEpoch;
         log("info", "Refresh access token");
         try {
             const r = await apiClient.post(
@@ -113,10 +123,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             if (typeof access !== "string" || !access) {
                 throw new Error("Missing access token in refresh response");
             }
+            if (epoch !== sessionEpoch) throw new axios.CanceledError("Session modifiée");
             set({ token: access });
             log("info", "Refresh OK");
             return access;
         } catch (e) {
+            if (epoch !== sessionEpoch) throw e;
             const code = getHttpStatus(e);
             if (code === 403) {
                 log("warn", "Refresh 403 -> forced logout");
@@ -143,6 +155,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         const state = get();
         if (state._inFlight) return state._inFlight;
 
+        const epoch = sessionEpoch;
         const promise = (async () => {
             const first = state.status === "initializing";
             log("info", first ? "Init session" : "Check session");
@@ -159,6 +172,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
                 try {
                     me = await get()._fetchMe(token);
                 } catch (e) {
+                    if (epoch !== sessionEpoch) throw e;
                     const code = getHttpStatus(e);
                     if (code === 401) {
                         log("warn", "/users/me 401 -> tentative refresh");
@@ -173,6 +187,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
                     }
                 }
 
+                if (epoch !== sessionEpoch) throw new axios.CanceledError("Session modifiée");
                 set({ user: me });
                 get()._setStatus("authenticated");
                 get()._setEvent("session-ok");
@@ -180,6 +195,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
                 else get()._adjustHeartbeat();
                 return me;
             } catch (e) {
+                if (epoch !== sessionEpoch) throw e;
                 if (["forced-logout", "unauthenticated"].includes(get().status)) {
                     get()._setEvent("session-ended");
                 } else {
@@ -206,7 +222,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         try {
             return await promise;
         } finally {
-            set({ _inFlight: null });
+            if (get()._inFlight === promise) set({ _inFlight: null });
         }
     },
 
@@ -268,6 +284,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
 // Installer les interceptors Axios une seule fois au chargement du module.
 setupApiInterceptors({
+    sessionKey: () => {
+        const { user } = useAuthStore.getState();
+        return [sessionEpoch, user?.id, user?.house_id].join(":");
+    },
     getAccessToken: () => useAuthStore.getState().token,
     refreshAccessToken: () => useAuthStore.getState().refreshAccess(),
     onForcedLogout: async () => {

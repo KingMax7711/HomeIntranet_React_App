@@ -1,6 +1,8 @@
 import { useLocation } from "react-router";
 import FridgeDialog from "~/components/fridge_components/FridgeDialog";
 import {
+    ListFilter,
+    X,
     CalendarMinus,
     CalendarX,
     Clock3,
@@ -358,18 +360,43 @@ function HouseInventory({ houseId }: { houseId: number | null }) {
 
     const [query, setQuery] = useState("");
     const [selected, setSelected] = useState<number | null>(null);
-    const action = useLocation().state?.fridgeAction;
+    const location = useLocation();
+    const action = location.state?.fridgeAction;
+    const target = location.state?.notification;
+    const [scope, setScope] = useState<Set<number> | null>(null);
+    const [detail, setDetail] = useState<number | null>(null);
+    const [notice, setNotice] = useState("");
     const [filter, setFilter] = useState<"all" | "soon" | "expired">(
         action === "soon" || action === "expired" ? action : "all",
     );
-    const openedFromHome = useRef(false);
+    const openedFromHome = useRef<string | null>(null);
     useEffect(() => {
-        if (!inventory || openedFromHome.current) return;
-        openedFromHome.current = true;
+        if (!inventory || openedFromHome.current === location.key) return;
+        openedFromHome.current = location.key;
+        setScope(null);
+        setDetail(null);
+        setNotice("");
+        if (target) {
+            setFilter("all");
+            setQuery("");
+            setSelected(null);
+            if (target.stockAlert) return;
+            if (Array.isArray(target.lotIds)) {
+                const ids = new Set<number>(target.lotIds);
+                setScope(ids);
+                if (target.details && ids.size === 1) setDetail(target.lotIds[0]);
+            } else if (lists.some(list => list.id === target.listId) && fridgeRecaps.length) {
+                handleImportFromShoppingList(target.listId);
+            } else {
+                setNotice(fridgeRecaps.length ? "Cette liste n’est plus disponible à l’import." :
+                    "Crée un frigo avant de lancer cet import.");
+            }
+            return;
+        }
         if (action === "manage" && !fridgeRecaps.length) handleGlobalEditFridge();
         if (action === "add" && fridgeRecaps.length) handleGlobalAddArticle();
         if (action === "import" && fridgeRecaps.length && next) handleImportFromShoppingList(next.id);
-    }, [inventory, action, next, fridgeRecaps.length]);
+    }, [inventory, action, next, fridgeRecaps.length, location.key, target]);
     const [today, setToday] = useState(() => calendarDay(new Date()));
     useEffect(() => {
         const update = () => setToday(calendarDay(new Date()));
@@ -381,9 +408,13 @@ function HouseInventory({ houseId }: { houseId: number | null }) {
         };
     }, []);
     const active = fridgeRecaps.some((f) => f.fridge_id === selected) ? selected : null;
+    const scopedFridges = useMemo(() => scope ? fridgeRecaps.map(fridge => ({
+        ...fridge, items: fridge.items.filter(lot => scope.has(lot.id)),
+    })) : fridgeRecaps, [scope, fridgeRecaps]);
+    const remaining = scopedFridges.reduce((n, fridge) => n + fridge.items.length, 0);
     const groups = useMemo(
-        () => inventoryGroups(fridgeRecaps, active, query, today),
-        [fridgeRecaps, active, query, today],
+        () => inventoryGroups(scopedFridges, active, query, today),
+        [scopedFridges, active, query, today],
     );
     const sections = [
         { key: "soon", title: "À consommer en priorité", icon: Clock3, color: "text-warning" },
@@ -400,6 +431,27 @@ function HouseInventory({ houseId }: { houseId: number | null }) {
 
     return (
         <div className="mx-auto max-w-5xl space-y-4 py-4">
+            {(notice || scope) && (
+                <div role="status" className="flex flex-wrap items-center gap-3 rounded-2xl border border-primary/30 bg-primary/10 p-4">
+                    <div className="min-w-0 flex-1 basis-56">
+                        <h2 className="flex items-center gap-2 font-bold text-primary">
+                            <ListFilter size={19} aria-hidden />
+                            {scope ? "Filtre actif · Notification" : "Import indisponible"}
+                        </h2>
+                        <p className="mt-1 text-sm">
+                            {notice || (remaining === 0
+                                ? "Les lots de cette notification ne sont plus en stock. Les autres produits sont masqués."
+                                : "Seuls les lots de cette notification sont affichés. Les autres produits sont masqués.")}
+                        </p>
+                        {scope && remaining > 0 && remaining < scope.size && (
+                            <p className="mt-1 text-xs opacity-80">{remaining} sur {scope.size} encore en stock</p>
+                        )}
+                    </div>
+                    <button className="btn btn-primary w-full sm:w-auto" onClick={() => {
+                        setScope(null); setDetail(null); setNotice(""); setQuery(""); setSelected(null); setFilter("all");
+                    }}>{scope && <X size={16} aria-hidden />} Voir tout le stock</button>
+                </div>
+            )}
             <div className="rounded-2xl bg-base-200 p-3 sm:p-5 shadow-md space-y-4">
                 <div className="flex flex-wrap items-center gap-2">
                     <div className="mr-auto">
@@ -518,7 +570,7 @@ function HouseInventory({ houseId }: { houseId: number | null }) {
                                 <input
                                     type="search"
                                     aria-label="Rechercher un produit"
-                                    placeholder="Rechercher un produit…"
+                                    placeholder={scope ? "Rechercher dans la notification…" : "Rechercher un produit…"}
                                     value={query}
                                     onChange={(event) => setQuery(event.target.value)}
                                 />
@@ -560,6 +612,8 @@ function HouseInventory({ houseId }: { houseId: number | null }) {
                                 <div className="grid items-stretch gap-3 md:grid-cols-2">
                                     {rows.map(({ fridge, lots }) => (
                                         <FridgeRecapCard
+                                            openDetails={detail !== null && lots.some(lot => lot.id === detail)}
+                                            onOpened={() => setDetail(null)}
                                             today={today}
                                             key={
                                                 fridge.fridge_id +
@@ -582,11 +636,13 @@ function HouseInventory({ houseId }: { houseId: number | null }) {
                             </section>
                         );
                     })}
-                    {!groups.some((g) => visible(g.category)) && (
+                    {(!scope || remaining > 0) && !groups.some((g) => visible(g.category)) && (
                         <div role="status" className="text-center py-6 space-y-3">
                             <p>
                                 {!fridgeRecaps.length
                                     ? "Crée ton premier frigo pour commencer à ranger tes courses."
+                                    : scope
+                                      ? "Aucun lot de la notification ne correspond à cette sélection."
                                     : query || filter !== "all"
                                       ? "Aucun produit ne correspond à ces filtres."
                                       : active === null

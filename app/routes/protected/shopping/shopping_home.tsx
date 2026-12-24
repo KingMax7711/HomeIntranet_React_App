@@ -121,20 +121,39 @@ export default function ShoppingHome() {
         })();
     };
 
-    const handleStartShopping = () => {
-        if (!shoppingList) return;
-        (async () => {
-            try {
-                await apiClient.post(
-                    `/shopping_lists/set_in_progress/${shoppingList.id}`,
-                );
-                shoppingListRefresh();
-                navigate("/shopping_in_progress");
-            } catch (e) {
-                console.error("Failed to start shopping", e);
-                alert("Une erreur est survenue lors du démarrage des courses.");
+    const [starting, setStarting] = useState(false);
+    const [startError, setStartError] = useState("");
+    const startLock = useRef(false);
+
+    const handleStartShopping = async () => {
+        if (!shoppingList || startLock.current) return;
+        startLock.current = true;
+        setStarting(true);
+        setStartError("");
+        const id = shoppingList.id;
+        try {
+            // Le foyer peut avoir changé de liste pendant le compte à rebours.
+            const current = await shoppingListRefresh();
+            if (!current || current.id !== id || current.status === "completed") {
+                setStartError("Cette liste est terminée. Vérifie la liste actuelle avant de démarrer.");
+                return;
             }
-        })();
+            if (current.status === "in_progress") return;
+            await apiClient.post(`/shopping_lists/set_in_progress/${id}`);
+            // La redirection existante attend que le store confirme le statut.
+            await shoppingListRefresh();
+        } catch (error) {
+            const code = axios.isAxiosError(error) ? error.response?.status : undefined;
+            if (code === 409 || code === 400 || code === 404) {
+                setStartError("La liste a changé. Vérifie les courses en cours avant de réessayer.");
+                await shoppingListRefresh().catch(() => undefined);
+            } else {
+                setStartError("Impossible de confirmer le démarrage. Vérifie ta connexion et réessaie.");
+            }
+        } finally {
+            startLock.current = false;
+            setStarting(false);
+        }
     };
 
     const handleCreateFreshList = () => {
@@ -268,7 +287,10 @@ export default function ShoppingHome() {
         <div className="py-4 md:max-w-3/4 xxl:max-w-2/3 mx-auto">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="flex flex-col gap-6 md:col-span-1">
+                    {startError && <p role="alert" className="alert alert-warning text-sm">{startError}</p>}
                     <ShoppingListInfo
+                        key={shoppingList?.id ?? "empty"}
+                        starting={starting}
                         view={shoppingList}
                         onStartShopping={handleStartShopping}
                         onCreateFreshList={handleCreateFreshList}

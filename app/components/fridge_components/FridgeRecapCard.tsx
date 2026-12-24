@@ -9,6 +9,8 @@ import type { FridgeItemLite, FridgeRecap } from "~/types/fridges";
 import FridgeProductCard from "~/components/fridge_components/FridgeProductCard";
 
 export default function FridgeRecapCard({
+    openDetails,
+    onOpened,
     today,
     fridgeRecap,
     products,
@@ -19,6 +21,8 @@ export default function FridgeRecapCard({
     onMoveProduct,
     onExit,
 }: {
+    openDetails?: boolean;
+    onOpened?: () => void;
     today: number;
     fridgeRecap: FridgeRecap;
     products: FridgeItemLite[];
@@ -62,6 +66,12 @@ export default function FridgeRecapCard({
     const multi = products.length > 1;
     const dialog = useRef<HTMLDialogElement>(null);
     const open = () => setExpanded(true);
+    useEffect(() => {
+        if (openDetails) {
+            setExpanded(true);
+            onOpened?.();
+        }
+    }, [openDetails, onOpened]);
     useEffect(() => {
         if (expanded) dialog.current?.showModal();
     }, [expanded]);
