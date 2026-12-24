@@ -193,12 +193,12 @@ export default function FridgeHistory({ last, dismiss, onRefresh }: Props) {
                                 <div className="inline-flex items-center rounded-xl bg-base-100 border border-primary/20 focus-within:ring-2 focus-within:ring-primary">
                                     <button
                                         type="button"
-                                        aria-label="Augmenter la quantité"
+                                        aria-label="Diminuer la quantité"
                                         className="btn btn-ghost size-11 text-primary"
-                                        disabled={busy || Number(packs) >= maxPacks}
-                                        onClick={() => adjust(1)}
+                                        disabled={busy || Number(packs) <= 1}
+                                        onClick={() => adjust(-1)}
                                     >
-                                        <Plus size={18} />
+                                        <Minus size={18} />
                                     </button>
                                     <input
                                         id="restock-packs"
@@ -214,12 +214,12 @@ export default function FridgeHistory({ last, dismiss, onRefresh }: Props) {
                                     />
                                     <button
                                         type="button"
-                                        aria-label="Diminuer la quantité"
+                                        aria-label="Augmenter la quantité"
                                         className="btn btn-ghost size-11 text-primary"
-                                        disabled={busy || Number(packs) <= 1}
-                                        onClick={() => adjust(-1)}
+                                        disabled={busy || Number(packs) >= maxPacks}
+                                        onClick={() => adjust(1)}
                                     >
-                                        <Minus size={18} />
+                                        <Plus size={18} />
                                     </button>
                                 </div>
                             </div>
