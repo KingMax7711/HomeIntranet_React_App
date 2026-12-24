@@ -1,5 +1,5 @@
 import type { ShoppingListItemDetailed } from "~/stores/shopping_list";
-import { Refrigerator } from "lucide-react";
+import StorageBadge from "~/components/shopping_components/StorageBadge";
 import {
     capitalizeAllWords,
     capitalizeFirstLetter,
@@ -16,9 +16,6 @@ export default function ShoppingListPreparationItemCard({
     onDelete: (item: ShoppingListItemDetailed) => void;
 }) {
     const name = capitalizeFirstLetter(item.product?.name?.trim() || "Article");
-    const fridge = item.product?.fridge_product ? (
-        <Refrigerator className="inline-block w-4 h-4 text-blue-500 mr-1" />
-    ) : null;
     const customSortIndex =
         item.custom_sort_index !== null ? `${item.custom_sort_index + 1}` : "Non trié";
     const category = capitalizeFirstLetter(item.product?.category?.trim() || "—");
@@ -40,7 +37,6 @@ export default function ShoppingListPreparationItemCard({
                     <div className="min-w-0">
                         <div className="flex items-center gap-1">
                             <h3 className="font-semibold leading-tight truncate">
-                                {fridge}
                                 {name}
                                 <span className="text-xs text-base-content/60">
                                     {" • "}
@@ -58,7 +54,10 @@ export default function ShoppingListPreparationItemCard({
                                 </span>
                             )}
                         </div>
-                        <p className="text-sm opacity-70 truncate">{category}</p>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                            {item.product?.fridge_product && <StorageBadge destination="fridge" />}
+                            <p className="text-sm opacity-70 truncate">{category}</p>
+                        </div>
                         <p className="text-xs opacity-50">Ajouté par : {added_by_user}</p>
                     </div>
                     <div className="flex flex-col md:flex-row md:items-center gap-2 shrink-0">
