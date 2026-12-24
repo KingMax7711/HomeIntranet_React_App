@@ -57,7 +57,6 @@ export default function Login() {
 
             unauthorized[1](false);
         } catch (error) {
-            console.error("Login Error:", error);
             if (axios.isAxiosError(error) && error.response?.status === 401) {
                 unauthorized[1](true);
             } else {

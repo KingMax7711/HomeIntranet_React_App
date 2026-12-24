@@ -68,6 +68,8 @@ const getHttpStatus = (e: unknown): number | undefined => {
 };
 
 let sessionEpoch = 0;
+// Le contrôle périodique du profil et les intercepteurs partagent le même renouvellement.
+let renewal: { epoch: number; promise: Promise<string> } | undefined;
 
 export const useAuthStore = create<AuthState>((set, get) => ({
     token: "",
@@ -111,35 +113,44 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     refreshAccess: async () => {
         const epoch = sessionEpoch;
-        log("info", "Refresh access token");
+        if (renewal?.epoch === epoch) return renewal.promise;
+        const promise = (async () => {
+            log("info", "Refresh access token");
+            try {
+                const r = await apiClient.post(
+                    "/auth/refresh",
+                    {},
+                    { skipAuth: true, skipAuthRefresh: true },
+                );
+                const access = (r.data as { access_token?: unknown } | undefined)
+                    ?.access_token;
+                if (typeof access !== "string" || !access) {
+                    throw new Error("Missing access token in refresh response");
+                }
+                if (epoch !== sessionEpoch) throw new axios.CanceledError("Session modifiée");
+                set({ token: access });
+                log("info", "Refresh OK");
+                return access;
+            } catch (e) {
+                if (epoch !== sessionEpoch) throw e;
+                const code = getHttpStatus(e);
+                if (code === 403) {
+                    log("warn", "Refresh 403 -> forced logout");
+                    await get().endSession("FORCED");
+                } else if (code === 401) {
+                    log("warn", "Refresh 401 -> no valid refresh token");
+                    await get().endSession("NO_REFRESH");
+                } else {
+                    log("error", "Refresh erreur réseau/serveur", code);
+                }
+                throw e;
+            }
+        })();
+        renewal = { epoch, promise };
         try {
-            const r = await apiClient.post(
-                "/auth/refresh",
-                {},
-                { skipAuth: true, skipAuthRefresh: true },
-            );
-            const access = (r.data as { access_token?: unknown } | undefined)
-                ?.access_token;
-            if (typeof access !== "string" || !access) {
-                throw new Error("Missing access token in refresh response");
-            }
-            if (epoch !== sessionEpoch) throw new axios.CanceledError("Session modifiée");
-            set({ token: access });
-            log("info", "Refresh OK");
-            return access;
-        } catch (e) {
-            if (epoch !== sessionEpoch) throw e;
-            const code = getHttpStatus(e);
-            if (code === 403) {
-                log("warn", "Refresh 403 -> forced logout");
-                await get().endSession("FORCED");
-            } else if (code === 401) {
-                log("warn", "Refresh 401 -> no valid refresh token");
-                await get().endSession("NO_REFRESH");
-            } else {
-                log("error", "Refresh erreur réseau/serveur", e);
-            }
-            throw e;
+            return await promise;
+        } finally {
+            if (renewal?.promise === promise) renewal = undefined;
         }
     },
 
@@ -176,7 +187,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
                     const code = getHttpStatus(e);
                     if (code === 401) {
                         log("warn", "/users/me 401 -> tentative refresh");
-                        token = await get().refreshAccess();
+                        const current = get().token;
+                        token = current && current !== token ? current : await get().refreshAccess();
                         me = await get()._fetchMe(token);
                     } else if (code === 403) {
                         log("warn", "/users/me 403 -> forced logout");
@@ -195,13 +207,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
                 else get()._adjustHeartbeat();
                 return me;
             } catch (e) {
-                if (epoch !== sessionEpoch) throw e;
+                if (epoch !== sessionEpoch || axios.isCancel(e)) throw e;
                 if (["forced-logout", "unauthenticated"].includes(get().status)) {
                     get()._setEvent("session-ended");
                 } else {
                     const net = !axios.isAxiosError(e) || !e.response;
                     if (net) {
-                        log("warn", "Erreur réseau -> recovering", e);
+                        log("warn", "Erreur réseau -> recovering");
                         get()._setStatus(first ? "initializing" : "recovering");
                         get()._setError("NETWORK", "API injoignable");
                         if (!first) {
