@@ -1,3 +1,5 @@
+import { Link } from "react-router";
+import { ArrowRight, ShoppingBasket, Store } from "lucide-react";
 import type { shoppingRecap } from "~/types/shoppingRecap";
 import {
     capitalizeAllWords,
@@ -37,104 +39,52 @@ export default function ShoppingRecapCard({
 }: {
     shoppingRecap: shoppingRecap | null;
 }) {
-    if (!shoppingRecap) {
-        return (
-            <div className="card bg-base-200 shadow h-fit">
-                <div className="card-body p-5 md:p-6">
-                    <p className="opacity-70 text-center">
-                        Aucun récapitulatif de liste de courses disponible.
-                    </p>
-                </div>
-            </div>
-        );
-    }
-
-    const houseName = capitalizeAllWords((shoppingRecap.house_name ?? "").trim());
-    const mallName = capitalizeAllWords((shoppingRecap.mall_name ?? "").trim());
-    const mallLocation = capitalizeFirstLetter(
-        (shoppingRecap.mall_location ?? "").trim(),
-    );
-    const statusLabel = getStatusLabel(shoppingRecap.status);
-    const statusBadgeClass = getStatusBadgeClass(shoppingRecap.status);
+    const list = shoppingRecap;
+    const store = list && [capitalizeAllWords(list.mall_name?.trim() || ""),
+        capitalizeFirstLetter(list.mall_location?.trim() || "")].filter(Boolean).join(" · ");
 
     return (
-        <div className="card bg-base-200 shadow h-fit">
+        <section className="card bg-base-200 shadow h-fit min-w-0">
             <div className="card-body p-5 md:p-6 gap-5">
-                <div className="flex items-start justify-between gap-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
-                        <div className="flex items-center gap-2 min-w-0">
-                            <h3 className="font-semibold leading-tight truncate">
-                                Récapitulatif courses
-                            </h3>
-                            <span className="badge badge-ghost badge-outline badge-sm opacity-70 shrink-0">
-                                #{shoppingRecap.id}
+                        <h3 className="font-semibold leading-tight">Liste de courses</h3>
+                        {list && (
+                            <span className="opacity-70 italic [overflow-wrap:anywhere]">
+                                {capitalizeAllWords(list.house_name || "Maison")} · #{list.id}
                             </span>
-                        </div>
-                        <span className="opacity-70 italic">{houseName || "Maison"}</span>
+                        )}
                     </div>
-                    <span className={statusBadgeClass}>{statusLabel}</span>
+                    {list && <span className={getStatusBadgeClass(list.status)}>{getStatusLabel(list.status)}</span>}
                 </div>
-
-                <div className="flex flex-col gap-4">
+                {list ? (
                     <div className="bg-base-100 rounded-3xl p-4 md:p-5">
-                        <p className="text-xs font-semibold uppercase tracking-[0.18em] opacity-50 mb-4">
-                            Informations
-                        </p>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
-                            <div className="space-y-1 min-w-0">
-                                <span className="text-sm opacity-60">Maison</span>
-                                <p className="font-medium truncate">{houseName || "—"}</p>
-                            </div>
-                            <div className="space-y-1 min-w-0">
-                                <span className="text-sm opacity-60">Magasin</span>
-                                <p className="font-medium truncate">{mallName || "—"}</p>
-                            </div>
-                            <div className="space-y-1 min-w-0">
-                                <span className="text-sm opacity-60">Lieu</span>
-                                <p className="font-medium truncate">
-                                    {mallLocation || "—"}
-                                </p>
-                            </div>
-                            <div className="space-y-1 min-w-0">
-                                <span className="text-sm opacity-60">Statut</span>
-                                <p className="font-medium">{statusLabel}</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="bg-base-100 rounded-3xl p-4 md:p-5">
-                        <p className="text-xs font-semibold uppercase tracking-[0.18em] opacity-50 mb-4">
+                        <p className="text-xs font-semibold uppercase tracking-[0.18em] opacity-50 mb-3">
                             Résumé
                         </p>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div className="rounded-2xl bg-base-200/70 px-4 py-3">
-                                <p className="text-sm opacity-60 mb-1">Articles</p>
-                                <p className="text-base font-semibold">
-                                    {shoppingRecap.number_of_items}
-                                </p>
-                            </div>
-                            <div className="rounded-2xl bg-base-200/70 px-4 py-3">
-                                <p className="text-sm opacity-60 mb-1">Total</p>
-                                <p className="text-base font-semibold">
-                                    {formatCurrencyEUR(shoppingRecap.total)}
-                                </p>
-                            </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-base-content/10">
+                            <span className="flex items-center gap-2">
+                                <span className="rounded-xl bg-primary/10 p-2 text-primary">
+                                    <ShoppingBasket size={17} />
+                                </span>
+                                {list.number_of_items} article{list.number_of_items > 1 && "s"}
+                            </span>
+                            <strong className="text-lg tabular-nums">{formatCurrencyEUR(list.total)}</strong>
                         </div>
-                    </div>
-
-                    <div className="bg-base-100 rounded-3xl p-4 md:p-5">
-                        <p className="text-xs font-semibold uppercase tracking-[0.18em] opacity-50 mb-4">
-                            Dates
+                        <p className="mt-3 flex items-center gap-2 font-medium [overflow-wrap:anywhere]">
+                            <Store size={17} className="shrink-0 text-primary" />
+                            {store || "Magasin non renseigné"}
                         </p>
-                        <div className="space-y-1">
-                            <span className="text-sm opacity-60">Créée</span>
-                            <p className="font-medium leading-relaxed">
-                                {formatDateTime(shoppingRecap.created_at)}
-                            </p>
-                        </div>
+                        <p className="mt-1 text-sm opacity-70">Créée le {formatDateTime(list.created_at)}</p>
                     </div>
-                </div>
+                ) : (
+                    <p className="opacity-70">Aucun récapitulatif disponible.</p>
+                )}
+                <Link to="/shopping_home" className="btn btn-primary min-h-11 h-auto py-2">
+                    {list?.status === "in_progress" ? "Reprendre les courses" : "Voir ma liste de courses"}
+                    <ArrowRight size={16} className="shrink-0" />
+                </Link>
             </div>
-        </div>
+        </section>
     );
 }
