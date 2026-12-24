@@ -51,10 +51,11 @@ export default function FridgeHistory({ last, dismiss, onRefresh }: Props) {
     const [loading, setLoading] = useState(false);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState("");
+    const [undoMessage, setUndoMessage] = useState("");
     const [error, setError] = useState("");
     const [packs, setPacks] = useState("1");
     const [handled, setHandled] = useState<number | null>(null);
-    const offer = last && last.id !== handled ? last.restock : null;
+    const offer = last && last.id !== handled && last.restock?.status !== "existing" ? last.restock : null;
     const serial = useRef(0);
 
     useEffect(() => {
@@ -124,7 +125,7 @@ export default function FridgeHistory({ last, dismiss, onRefresh }: Props) {
         }
         if (id === last?.id) dismiss(null);
         if (dialog.current?.open) await load();
-        setMessage(feedback);
+        setUndoMessage(feedback);
         setBusy(false);
     }
 
@@ -134,7 +135,7 @@ export default function FridgeHistory({ last, dismiss, onRefresh }: Props) {
                 type="button"
                 className="btn btn-sm btn-secondary"
                 onClick={() => {
-                    setMessage("");
+                    setUndoMessage("");
                     setPage({ items: [], before: null });
                     dialog.current?.showModal();
                     void load();
@@ -143,35 +144,15 @@ export default function FridgeHistory({ last, dismiss, onRefresh }: Props) {
                 <History size={17} /> Historique
             </button>
 
-            {((offer && offer.status !== "existing") || (message && !dialog.current?.open)) && (
+            {(offer || message) && (
                 <div
                     role="status"
                     className="fixed inset-x-3 bottom-5 max-h-[85dvh] overflow-y-auto z-50 mx-auto max-w-md rounded-2xl shadow-xl bg-base-100 text-base-content border border-primary/20 ring-1 ring-base-content/5 flex flex-wrap items-center gap-2 p-4"
                 >
                     <span className="flex-1 min-w-24 break-words">
-                        {last?.action === "low" ? (
-                            <strong>{capitalizeAllWords(last.name)} · Presque fini</strong>
-                        ) : (
-                            last && (
-                                <strong>
-                                    {capitalizeAllWords(last.name)} · −{last.quantity}{" "}
-                                    {last.action === "discard" ? "jeté" : "consommé"}
-                                    {last.quantity > 1 ? "s" : ""}
-                                </strong>
-                            )
-                        )}
+                        {last && <strong>{capitalizeAllWords(last.name)}</strong>}
                         {message && <span className="block">{message}</span>}
                     </span>
-                    {last && last.action !== "low" && (
-                        <button
-                            type="button"
-                            className="btn btn-primary btn-soft btn-sm min-h-11"
-                            disabled={busy}
-                            onClick={() => void undo(last.id)}
-                        >
-                            <Undo2 size={16} /> Annuler la sortie
-                        </button>
-                    )}
                     <button
                         type="button"
                         aria-label="Fermer"
@@ -183,73 +164,70 @@ export default function FridgeHistory({ last, dismiss, onRefresh }: Props) {
                     >
                         <X size={18} />
                     </button>
-                    {offer &&
-                        (offer.status === "existing" ? (
-                            <p className="w-full">Déjà présent dans les courses · Quantité inchangée</p>
-                        ) : (
-                            <form
-                                className="w-full rounded-xl bg-primary/5 p-3 space-y-3"
-                                onSubmit={(e) => {
-                                    e.preventDefault();
-                                    void restock();
-                                }}
-                            >
-                                <p>
-                                    {offer.remaining
-                                        ? `Stock faible · ${offer.remaining} en réserve`
-                                        : last?.action === "low"
-                                          ? "C’est le dernier contenant de la maison. En racheter ?"
-                                          : "Stock épuisé dans la maison"}
+                    {offer && (
+                        <form
+                            className="w-full rounded-xl bg-primary/5 p-3 space-y-3"
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                void restock();
+                            }}
+                        >
+                            <p>
+                                {offer.remaining
+                                    ? `Stock faible · ${offer.remaining} en réserve`
+                                    : last?.action === "low"
+                                      ? "C’est le dernier contenant de la maison. En racheter ?"
+                                      : "Stock épuisé dans la maison"}
+                            </p>
+                            <label className="flex gap-2 flex-wrap items-center">
+                                {offer.units_per_package > 1
+                                    ? `Paquets de ${offer.units_per_package}`
+                                    : "Quantité à acheter"}
+                                <input
+                                    type="number"
+                                    min="1"
+                                    max={Math.floor(2147483647 / offer.units_per_package)}
+                                    required
+                                    value={packs}
+                                    onChange={(e) => setPacks(e.target.value)}
+                                    className="input bg-base-100 text-base-content w-24"
+                                />
+                            </label>
+                            {offer.status === "create" && (
+                                <p className="text-sm">
+                                    La nouvelle liste inclura aussi les articles récurrents.
                                 </p>
-                                <label className="flex gap-2 flex-wrap items-center">
-                                    {offer.units_per_package > 1
-                                        ? `Paquets de ${offer.units_per_package}`
-                                        : "Quantité à acheter"}
-                                    <input
-                                        type="number"
-                                        min="1"
-                                        max={Math.floor(2147483647 / offer.units_per_package)}
-                                        required
-                                        value={packs}
-                                        onChange={(e) => setPacks(e.target.value)}
-                                        className="input bg-base-100 text-base-content w-24"
-                                    />
-                                </label>
-                                {offer.status === "create" && (
-                                    <p className="text-sm">
-                                        La nouvelle liste inclura aussi les articles récurrents.
-                                    </p>
-                                )}
-                                <div className="flex flex-wrap gap-2">
-                                    <button className="btn btn-primary min-h-11" disabled={busy}>
-                                        {offer.status === "create"
-                                            ? "Créer la liste et ajouter"
-                                            : offer.status === "in_progress"
-                                              ? "Ajouter aux courses en cours"
-                                              : "Ajouter aux courses"}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        disabled={busy}
-                                        className="btn btn-ghost min-h-11"
-                                        onClick={() => {
-                                            dismiss(null);
-                                            setMessage("");
-                                        }}
-                                    >
-                                        Non merci
-                                    </button>
-                                </div>
-                            </form>
-                        ))}
+                            )}
+                            <div className="flex flex-wrap gap-2">
+                                <button className="btn btn-primary min-h-11" disabled={busy}>
+                                    {offer.status === "create"
+                                        ? "Créer la liste et ajouter"
+                                        : offer.status === "in_progress"
+                                          ? "Ajouter aux courses en cours"
+                                          : "Ajouter aux courses"}
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={busy}
+                                    className="btn btn-ghost min-h-11"
+                                    onClick={() => {
+                                        dismiss(null);
+                                        setMessage("");
+                                    }}
+                                >
+                                    Non merci
+                                </button>
+                            </div>
+                        </form>
+                    )}
                 </div>
             )}
 
-            <FridgeDialog dialog={dialog} title="Historique du frigo" onClose={() => setMessage("")}>
+            <FridgeDialog dialog={dialog} title="Historique du frigo" onClose={() => setUndoMessage("")}>
                 <div className="space-y-3">
-                    {message && (
+                    {undoMessage && (
                         <p role="status" className="text-sm">
-                            {message}
+                            {undoMessage}
                         </p>
                     )}
                     {error && (
