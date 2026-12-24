@@ -61,10 +61,7 @@ export default function FridgeHistory({ last, dismiss, onRefresh }: Props) {
         if (!last) return;
         setMessage("");
         setPacks("1");
-        if (last.restock && last.restock.status !== "existing") return;
-        const timer = window.setTimeout(() => dismiss(null), 12000);
-        return () => window.clearTimeout(timer);
-    }, [last, dismiss]);
+    }, [last]);
 
     async function load(before?: number) {
         const request = ++serial.current;
@@ -146,7 +143,7 @@ export default function FridgeHistory({ last, dismiss, onRefresh }: Props) {
                 <History size={17} /> Historique
             </button>
 
-            {(last || message) && (
+            {((offer && offer.status !== "existing") || (message && !dialog.current?.open)) && (
                 <div
                     role="status"
                     className="fixed inset-x-3 bottom-5 max-h-[85dvh] overflow-y-auto z-50 mx-auto max-w-md rounded-2xl shadow-xl bg-base-100 text-base-content border border-primary/20 ring-1 ring-base-content/5 flex flex-wrap items-center gap-2 p-4"
