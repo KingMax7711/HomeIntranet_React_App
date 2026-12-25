@@ -198,11 +198,12 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
                 log("info", `Liste mise à jour (v${r.view.version})`);
                 return r.view;
             } catch (e) {
+                if (axios.isCancel(e)) throw e;
                 const code = getHttpStatus(e);
                 const net = !axios.isAxiosError(e) || !e.response;
 
                 if (net) {
-                    log("warn", "Erreur réseau -> recovering", e);
+                    log("warn", "Erreur réseau -> recovering");
                     // Aligner l'UX: si l'API tombe, on déclenche aussi la logique "recovering" d'auth
                     // pour afficher le message global (et typiquement démonter les routes qui arrêtent le polling).
                     useAuthStore
@@ -212,7 +213,7 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
                     get()._setStatus("recovering");
                     get()._setError("NETWORK", "API injoignable");
                 } else {
-                    log("error", "Erreur API liste de courses", e);
+                    log("error", "Erreur API liste de courses", code);
                     get()._setStatus("error");
                     get()._setError(`HTTP_${code ?? "UNKNOWN"}`, "Echec synchronisation");
                 }

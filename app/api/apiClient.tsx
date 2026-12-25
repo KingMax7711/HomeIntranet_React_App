@@ -11,6 +11,7 @@ declare module "axios" {
 
 const apiClient = axios.create({
     baseURL: import.meta.env.VITE_API_URL,
+    allowAbsoluteUrls: false,
     withCredentials: true, // Inclure les cookies pour les requêtes cross-origin
 });
 
@@ -67,7 +68,13 @@ export const setupApiInterceptors = (options: SetupInterceptorsOptions) => {
     });
 
     responseInterceptorId = apiClient.interceptors.response.use(
-        response => response,
+        response => {
+            const { sessionKey, skipAuth } = response.config;
+            if (!skipAuth && sessionKey !== options.sessionKey()) {
+                throw new axios.CanceledError("Session modifiée");
+            }
+            return response;
+        },
         async error => {
             const config = error?.config;
             if (error?.response?.status !== 401 || !config || config.skipAuthRefresh ||
@@ -81,7 +88,8 @@ export const setupApiInterceptors = (options: SetupInterceptorsOptions) => {
             config.authRetried = true;
             const current = options.getAccessToken();
             // Une autre requête a pu renouveler la session pendant le trajet.
-            if (!current || config.headers?.Authorization === "Bearer " + current) {
+            const sent = config.headers?.get?.("Authorization") ?? config.headers?.Authorization;
+            if (!current || sent === "Bearer " + current) {
                 // Le store d'authentification traite déjà les refus 401/403 du renouvellement.
                 await renew(config.sessionKey);
             }
