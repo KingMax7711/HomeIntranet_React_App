@@ -1,3 +1,4 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
 import { ChevronLeft, ChevronRight, Maximize, Minus, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
@@ -102,14 +103,11 @@ export default function InventoryPreview({ blob }: { blob: Blob }) {
             </div>
             <div ref={stage} className="min-h-0 flex-1 overflow-auto overscroll-contain bg-[#e8ebf2] p-2 sm:p-4 [scrollbar-gutter:stable]">
                 {failed ? (
-                    <div className="rounded-xl bg-base-100 p-4" role="alert">
-                        Aperçu indisponible. Le PDF reste téléchargeable.
-                        <button className="btn btn-sm min-h-11" type="button" onClick={() => {
-                            setDocument(null);
-                            setFailed(false);
-                            setRetry(n => n + 1);
-                        }}>Réessayer</button>
-                    </div>
+                    <ErrorNotice message="Aperçu indisponible. Le PDF reste téléchargeable." onRetry={() => {
+                        setDocument(null);
+                        setFailed(false);
+                        setRetry(n => n + 1);
+                    }} />
                 ) : !document && <p className="text-center text-slate-700" role="status">Ouverture du PDF…</p>}
                 <canvas ref={canvas} hidden={!document || failed} role="img" aria-label={`Inventaire, page ${page}`}
                     className="mx-auto max-w-none shadow-lg" />

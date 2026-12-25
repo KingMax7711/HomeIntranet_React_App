@@ -1,3 +1,5 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
 import { resolveCategory, importLineKey, importMatch, normalizeSearchText } from "~/tools/catalogSearch";
 import axios from "axios";
 import { useEffect, useMemo, useState } from "react";
@@ -182,9 +184,9 @@ export default function ShoppingImport() {
                 );
             } catch (error) {
                 if (axios.isAxiosError(error) && error.code === "ERR_CANCELED") return;
-                console.error("Erreur chargement catalogue produits:", error);
                 setProducts([]);
                 setCategories([]);
+                setActionError(apiErrorMessage(error, "Impossible de charger le catalogue."));
             } finally {
                 setProductsLoading(false);
             }
@@ -320,15 +322,7 @@ export default function ShoppingImport() {
             setRefetchData((value) => value + 1);
             setActionSuccess(`Produit “${name}” ajouté au catalogue.`);
         } catch (error) {
-            const detail = axios.isAxiosError(error)
-                ? (error.response?.data as { detail?: unknown } | undefined)?.detail
-                : undefined;
-
-            setActionError(
-                typeof detail === "string" && detail.trim()
-                    ? detail
-                    : "Impossible d’ajouter le produit au catalogue.",
-            );
+            setActionError(apiErrorMessage(error, "Impossible d’ajouter le produit au catalogue."));
         } finally {
             setPendingByItemId((current) => {
                 const next = { ...current };
@@ -402,15 +396,7 @@ export default function ShoppingImport() {
             );
             await forceSyncShoppingList().catch(() => null);
         } catch (error) {
-            const detail = axios.isAxiosError(error)
-                ? (error.response?.data as { detail?: unknown } | undefined)?.detail
-                : undefined;
-
-            setActionError(
-                typeof detail === "string" && detail.trim()
-                    ? detail
-                    : "Impossible d’ajouter l’article à la liste.",
-            );
+            setActionError(apiErrorMessage(error, "Impossible d’ajouter l’article à la liste."));
         } finally {
             setPendingByItemId((current) => {
                 const next = { ...current };
@@ -535,9 +521,7 @@ export default function ShoppingImport() {
                     </div>
 
                     {actionError ? (
-                        <div className="alert alert-error mt-2">
-                            <span>{actionError}</span>
-                        </div>
+                        <ErrorNotice message={actionError} className="mt-2" />
                     ) : null}
 
                     {actionSuccess ? (

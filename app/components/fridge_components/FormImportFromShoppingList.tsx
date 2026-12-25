@@ -1,5 +1,6 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
 import { capitalizeAllWords } from "~/tools/formater";
-import axios from "axios";
 import { useEffect, useState } from "react";
 import { apiClient } from "~/api/apiClient";
 import type { FridgeRecap } from "~/types/fridges";
@@ -73,8 +74,8 @@ export default function FormImportFromShoppingList({
                     })),
                 );
             })
-            .catch(() => {
-                if (active) setError("Impossible de charger ces courses.");
+            .catch((e) => {
+                if (active) setError(apiErrorMessage(e, "Impossible de charger ces courses."));
             })
             .finally(() => {
                 if (active) setLoading(false);
@@ -117,12 +118,7 @@ export default function FormImportFromShoppingList({
             onCloseRequested();
             await onImported(response.data.fridge_ids);
         } catch (e) {
-            const detail = axios.isAxiosError(e) ? e.response?.data?.detail : null;
-            setError(
-                typeof detail === "string"
-                    ? detail
-                    : "Confirmation impossible. Recharge la liste pour vérifier le stock.",
-            );
+            setError(apiErrorMessage(e, "Confirmation impossible. Recharge la liste pour vérifier le stock."));
         } finally {
             setBusy(false);
         }
@@ -299,16 +295,7 @@ export default function FormImportFromShoppingList({
                     ))}
                     <div className="sticky bottom-0 z-10 border-t border-base-content/10 bg-base-200 py-3 space-y-2">
                         {error && (
-                            <div role="alert">
-                                {error}{" "}
-                                <button
-                                    type="button"
-                                    className="btn btn-sm"
-                                    onClick={() => setReload((x) => x + 1)}
-                                >
-                                    Recharger
-                                </button>
-                            </div>
+                            <ErrorNotice message={error} retryLabel="Recharger la liste" onRetry={() => setReload((x) => x + 1)} />
                         )}
                         <button
                             className="btn btn-primary w-full h-auto py-3"

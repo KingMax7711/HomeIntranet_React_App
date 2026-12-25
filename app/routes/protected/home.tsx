@@ -1,3 +1,5 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
 import type { Route } from "./+types/home";
 import type { shoppingRecap } from "~/types/shoppingRecap";
 import { useAuthStore } from "../../stores/auth";
@@ -28,31 +30,35 @@ export default function Home() {
     const [invitationCode, setInvitationCode] = useState<string | null>(null);
     const [isHouseActionLoading, setIsHouseActionLoading] = useState(false);
 
+    const [retry, setRetry] = useState(0);
+    const [recapError, setRecapError] = useState("");
     useEffect(() => {
+        const controller = new AbortController();
+        setRecapError("");
         const fetchShoppingRecap = async () => {
             try {
                 const r = await apiClient.get<shoppingRecap>(
                     "/shopping_list_view/shopping_list/recap",
+                    { signal: controller.signal },
                 );
-                setLocalShoppingRecap(r.data);
+                if (!controller.signal.aborted) setLocalShoppingRecap(r.data);
             } catch (e) {
-                if (axios.isAxiosError(e)) {
-                    console.error(
-                        "Failed to fetch shopping recap:",
-                        e.response?.data || e.message,
-                    );
-                } else {
-                    console.error("Unexpected error:", e);
+                if (!controller.signal.aborted) {
+                    setLocalShoppingRecap(null);
+                    if (!axios.isAxiosError(e) || e.response?.status !== 404) {
+                        setRecapError(apiErrorMessage(e, "Impossible de charger le résumé des courses."));
+                    }
                 }
             }
         };
 
-        if (user) {
+        if (user?.house_id) {
             fetchShoppingRecap();
         } else {
             setLocalShoppingRecap(null);
         }
-    }, [user, user?.house_id]);
+        return () => controller.abort();
+    }, [user, user?.house_id, retry]);
 
     const handleJoinHouse = async () => {
         if (isHouseActionLoading) return;
@@ -61,21 +67,9 @@ export default function Home() {
 
         try {
             const r = await apiClient.post(`/houses/join/${houseCode}`);
-            ensureSession(); // Refresh user session to get updated house info
+            await ensureSession();
         } catch (e) {
-            if (axios.isAxiosError(e)) {
-                console.error("Failed to join house:", e.response?.data || e.message);
-                if (e.response?.status === 404) {
-                    setHouseCardError(
-                        "Code de maison invalide. Veuillez vérifier le code et réessayer.",
-                    );
-                } else {
-                    setHouseCardError(`Une erreur inattendue est survenue: ${String(e)}`);
-                }
-            } else {
-                console.error("Unexpected error:", e);
-                setHouseCardError(`Une erreur inattendue est survenue: ${String(e)}`);
-            }
+            setHouseCardError(apiErrorMessage(e, "Impossible de rejoindre cette maison."));
         } finally {
             setIsHouseActionLoading(false);
         }
@@ -90,17 +84,9 @@ export default function Home() {
             const r = await apiClient.post(`/houses/create`, {
                 name: newHouseName,
             });
-            ensureSession(); // Refresh user session to get updated house info
+            await ensureSession();
         } catch (e) {
-            if (axios.isAxiosError(e)) {
-                console.error("Failed to create house:", e.response?.data || e.message);
-                setHouseCardError(
-                    `Une erreur inattendue est survenue: ${String(e.response?.data || e.message)}`,
-                );
-            } else {
-                console.error("Unexpected error:", e);
-                setHouseCardError(`Une erreur inattendue est survenue: ${String(e)}`);
-            }
+            setHouseCardError(apiErrorMessage(e, "Impossible de créer la maison."));
         } finally {
             setIsHouseActionLoading(false);
         }
@@ -115,18 +101,7 @@ export default function Home() {
             const r = await apiClient.post(`/houses/generate_invitation_code`);
             setInvitationCode(r.data.invitation_code);
         } catch (e) {
-            if (axios.isAxiosError(e)) {
-                console.error(
-                    "Failed to generate invitation:",
-                    e.response?.data || e.message,
-                );
-                setHouseCardError(
-                    `Une erreur inattendue est survenue: ${String(e.response?.data || e.message)}`,
-                );
-            } else {
-                console.error("Unexpected error:", e);
-                setHouseCardError(`Une erreur inattendue est survenue: ${String(e)}`);
-            }
+            setHouseCardError(apiErrorMessage(e, "Impossible de générer le code d’invitation."));
         } finally {
             setIsHouseActionLoading(false);
         }
@@ -139,17 +114,9 @@ export default function Home() {
 
         try {
             const r = await apiClient.post(`/houses/leave`);
-            ensureSession(); // Refresh user session to get updated house info
+            await ensureSession();
         } catch (e) {
-            if (axios.isAxiosError(e)) {
-                console.error("Failed to leave house:", e.response?.data || e.message);
-                setHouseCardError(
-                    `Une erreur inattendue est survenue: ${String(e.response?.data || e.message)}`,
-                );
-            } else {
-                console.error("Unexpected error:", e);
-                setHouseCardError(`Une erreur inattendue est survenue: ${String(e)}`);
-            }
+            setHouseCardError(apiErrorMessage(e, "Impossible de quitter la maison."));
         } finally {
             setIsHouseActionLoading(false);
         }
@@ -174,7 +141,9 @@ export default function Home() {
                     houseCardError={houseCardError}
                 />
             </div>
-            <ShoppingRecapCard shoppingRecap={localShoppingRecap} />
+            {recapError ? (
+                <ErrorNotice message={recapError} onRetry={() => setRetry(n => n + 1)} className="self-start" />
+            ) : <ShoppingRecapCard shoppingRecap={localShoppingRecap} />}
             {user && <FridgeHomeCard key={`${user.id}:${user.house_id}`} houseId={user.house_id} />}
         </div>
     );

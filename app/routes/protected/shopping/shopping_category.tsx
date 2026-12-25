@@ -1,3 +1,5 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
 import { searchCatalog } from "~/tools/catalogSearch";
 import type { Route } from "./+types/shopping_category";
 import axios from "axios";
@@ -28,6 +30,7 @@ export default function ShoppingCategory() {
     const deleteDialogRef = useRef<HTMLDialogElement | null>(null);
     const [selectedCategory, setSelectedCategory] = useState<CategoryBase | null>(null);
     const [categoryToDelete, setCategoryToDelete] = useState<CategoryBase | null>(null);
+    const [deleteError, setDeleteError] = useState("");
     const [isDeleting, setIsDeleting] = useState(false);
 
     const openDialogAtTop = (dlg: HTMLDialogElement | null) => {
@@ -57,6 +60,7 @@ export default function ShoppingCategory() {
         openDialogAtTop(editDialogRef.current);
     };
     const handleOpenDeleteConfirm = (category: CategoryBase) => {
+        setDeleteError("");
         setCategoryToDelete(category);
         openDialogAtTop(deleteDialogRef.current);
     };
@@ -79,22 +83,16 @@ export default function ShoppingCategory() {
 
     const handleDelete = async () => {
         const id = categoryToDelete?.id;
-        if (!id) return;
+        if (!id || isDeleting) return;
 
+        setDeleteError("");
         setIsDeleting(true);
         try {
-            const r = await apiClient.delete(`/categories/delete/${id}`);
+            await apiClient.delete(`/categories/delete/${id}`);
             closeDeleteDialog();
             setRefreshIndex((v) => v + 1);
         } catch (e) {
-            const detail = axios.isAxiosError(e)
-                ? (e.response?.data as any)?.detail
-                : undefined;
-            alert(
-                typeof detail === "string" && detail.trim()
-                    ? detail
-                    : "Une erreur est survenue lors de la suppression de la catégorie.",
-            );
+            setDeleteError(apiErrorMessage(e, "Impossible de supprimer cette catégorie."));
         } finally {
             setIsDeleting(false);
         }
@@ -113,7 +111,6 @@ export default function ShoppingCategory() {
                 setStatus("loaded");
             } catch (e) {
                 if (axios.isAxiosError(e) && e.code === "ERR_CANCELED") return;
-                console.error("Failed to fetch categories", e);
                 setCategories([]);
                 setStatus("error");
             }
@@ -176,7 +173,7 @@ export default function ShoppingCategory() {
                             Chargement…
                         </p>
                     ) : status === "error" ? (
-                        <p className="text-sm text-error">Indisponible</p>
+                        <ErrorNotice message="Impossible de charger les catégories." onRetry={() => setRefreshIndex(n => n + 1)} />
                     ) : filteredCategories.length === 0 ? (
                         <p className="text-sm opacity-70 text-center">
                             {searchQuery.trim()
@@ -223,9 +220,11 @@ export default function ShoppingCategory() {
 
             <dialog
                 ref={deleteDialogRef}
+                onCancel={(event) => { if (isDeleting) event.preventDefault(); }}
                 className="modal"
                 onClose={() => {
-                    if (!isDeleting) setCategoryToDelete(null);
+                    setDeleteError("");
+                    setCategoryToDelete(null);
                 }}
                 tabIndex={-1}
             >
@@ -239,6 +238,7 @@ export default function ShoppingCategory() {
                         ?
                     </p>
 
+                    <ErrorNotice message={deleteError} />
                     <div className="modal-action mt-2">
                         <button
                             type="button"

@@ -1,4 +1,5 @@
-import axios from "axios";
+import { ErrorNotice } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiClient } from "~/api/apiClient";
 import type { FridgeRecap } from "~/types/fridges";
@@ -113,10 +114,7 @@ export default function FormManageFridges({ fridges, refreshFridgeRecaps, onClos
             setNewFridgeMain(false);
             setFeedbackMessage("Frigo ajouté avec succès.");
         } catch (error) {
-            const detail = axios.isAxiosError(error) ? (error.response?.data as any)?.detail : undefined;
-            setCreateError(
-                typeof detail === "string" && detail.trim() ? detail : "Impossible d'ajouter le frigo.",
-            );
+            setCreateError(apiErrorMessage(error, "Impossible d'ajouter le frigo."));
         } finally {
             setIsCreating(false);
         }
@@ -143,12 +141,7 @@ export default function FormManageFridges({ fridges, refreshFridgeRecaps, onClos
             await syncFridgesFromServer();
             setFeedbackMessage("Frigo mis à jour.");
         } catch (error) {
-            const detail = axios.isAxiosError(error) ? (error.response?.data as any)?.detail : undefined;
-            setGlobalError(
-                typeof detail === "string" && detail.trim()
-                    ? detail
-                    : `Impossible de modifier le frigo #${row.id}.`,
-            );
+            setGlobalError(apiErrorMessage(error, `Impossible de modifier le frigo #${row.id}.`));
         } finally {
             setBusyRowId(null);
         }
@@ -165,12 +158,7 @@ export default function FormManageFridges({ fridges, refreshFridgeRecaps, onClos
             setDeleteCandidateId(null);
             setFeedbackMessage("Frigo supprimé.");
         } catch (error) {
-            const detail = axios.isAxiosError(error) ? (error.response?.data as any)?.detail : undefined;
-            setGlobalError(
-                typeof detail === "string" && detail.trim()
-                    ? detail
-                    : `Impossible de supprimer le frigo #${row.id}.`,
-            );
+            setGlobalError(apiErrorMessage(error, `Impossible de supprimer le frigo #${row.id}.`));
         } finally {
             setBusyRowId(null);
         }
@@ -231,9 +219,7 @@ export default function FormManageFridges({ fridges, refreshFridgeRecaps, onClos
                     </div>
 
                     {createError ? (
-                        <div className="alert alert-error alert-soft py-2">
-                            <span>{createError}</span>
-                        </div>
+                        <ErrorNotice message={createError} />
                     ) : null}
                 </div>
             </div>
@@ -404,9 +390,7 @@ export default function FormManageFridges({ fridges, refreshFridgeRecaps, onClos
             </div>
 
             {globalError ? (
-                <div className="alert alert-error alert-soft mt-4">
-                    <span>{globalError}</span>
-                </div>
+                <ErrorNotice message={globalError} className="mt-4" />
             ) : null}
 
             {feedbackMessage ? (

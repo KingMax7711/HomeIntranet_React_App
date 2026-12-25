@@ -1,3 +1,5 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
 import { useRef, useState } from "react";
 import { normalizeSearchText, searchCatalog } from "~/tools/catalogSearch";
 import { Check, ChevronDown, PackagePlus, Refrigerator, X } from "lucide-react";
@@ -43,8 +45,8 @@ export default function StarterCatalogue({ empty, refresh }: { empty: boolean; r
         try {
             const response = await apiClient.get<Group[]>("/catalogue/starter", { timeout: 10000 });
             setGroups(response.data);
-        } catch {
-            setError("Impossible de charger les suggestions. Ferme cette fenêtre et réessaie.");
+        } catch (error) {
+            setError(apiErrorMessage(error, "Impossible de charger les suggestions. Ferme cette fenêtre et réessaie."));
         } finally {
             setBusy(false);
         }
@@ -61,8 +63,8 @@ export default function StarterCatalogue({ empty, refresh }: { empty: boolean; r
                 data.added === 1 ? "1 article ajouté." : `${data.added} articles ajoutés.`);
             modal.current?.close();
             refresh();
-        } catch {
-            setError("Impossible de confirmer l’ajout. Tu peux réessayer sans créer de doublons.");
+        } catch (error) {
+            setError(apiErrorMessage(error, "Impossible de confirmer l’ajout. Tu peux réessayer sans créer de doublons."));
         } finally {
             setBusy(false);
         }
@@ -141,7 +143,7 @@ export default function StarterCatalogue({ empty, refresh }: { empty: boolean; r
                     <span role="status">{count} article{count > 1 ? "s" : ""} à ajouter</span>
                     <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setSelected([])}>Tout effacer</button>
                 </div>}
-                {error && <p role="alert" className="text-sm text-error">{error}</p>}
+                {error && <ErrorNotice message={error} />}
                 <footer className="flex flex-wrap-reverse justify-end gap-2">
                     <button type="button" className="btn btn-ghost" disabled={busy && !!groups.length}
                         onClick={() => modal.current?.close()}>{empty ? "Commencer de zéro" : "Annuler"}</button>

@@ -1,3 +1,4 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
 import FridgeDigest from "~/components/fridge-digest";
 import { CheckCheck, ChevronLeft, ChevronRight, SlidersHorizontal, Settings } from "lucide-react";
 import { useEffect } from "react";
@@ -92,10 +93,8 @@ export default function Notifications() {
                             <option value="house">Maison</option>
                         </select>
                     </div>
-                    {error && <div role="alert" className="mt-4 text-sm">{error}
-                        <button className="btn btn-sm ml-2" disabled={refreshing} onClick={actions.refresh}>Réessayer</button>
-                    </div>}
-                    {actionError && <p role="alert" className="mt-3 text-error">{actionError}</p>}
+                    {error && <ErrorNotice message={error} onRetry={actions.refresh} retrying={refreshing} className="my-2" />}
+                    {actionError && <ErrorNotice message={actionError} className="mt-3" />}
                     {house == null ? <p className="py-8 text-center">Rejoins une maison pour recevoir des notifications.</p>
                         : !data ? !error && <p role="status" className="py-8 text-center">Chargement…</p>
                         : data.items.length ? groupNotifications(data.items).map(([label, items]) =>

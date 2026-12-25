@@ -1,4 +1,5 @@
-import axios from "axios";
+import { ErrorNotice, FieldError } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
 import type { MallBase } from "~/types/mall";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -77,14 +78,7 @@ export default function FormAjoutMall({
             reset(defaultValues);
             closeDialog();
         } catch (e) {
-            const detail = axios.isAxiosError(e)
-                ? (e.response?.data as any)?.detail
-                : undefined;
-            setSubmitError(
-                typeof detail === "string" && detail.trim()
-                    ? detail
-                    : "Impossible d’ajouter le magasin.",
-            );
+            setSubmitError(apiErrorMessage(e, "Impossible d’ajouter le magasin."));
         }
     });
 
@@ -119,9 +113,7 @@ export default function FormAjoutMall({
                                 })}
                             />
                             {errors.name ? (
-                                <p className="text-sm text-error mt-1">
-                                    {String(errors.name.message)}
-                                </p>
+                                <FieldError message={errors.name.message} />
                             ) : null}
                         </div>
 
@@ -143,9 +135,7 @@ export default function FormAjoutMall({
                 </section>
 
                 {submitError ? (
-                    <div className="alert alert-error">
-                        <span>{submitError}</span>
-                    </div>
+                    <ErrorNotice message={submitError} />
                 ) : null}
 
                 <div className="flex items-center justify-end gap-3">

@@ -1,3 +1,5 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
 import { Check, ChevronRight } from "lucide-react";
 import type { StockExit } from "~/types/fridges";
 import { useState, useEffect } from "react";
@@ -103,7 +105,7 @@ export function LotControls({
                 setError("Le stock a changé. Vérifie le lot avant de réessayer.");
                 await reload();
             } else {
-                setError("Action non confirmée. Actualise le frigo avant de réessayer.");
+                setError(apiErrorMessage(e, "Action non confirmée. Actualise le frigo avant de réessayer."));
             }
         } finally {
             setBusy(false);
@@ -215,9 +217,7 @@ export function LotControls({
                 </div>
             )}
             {error && (
-                <span role="alert" className="text-sm text-error">
-                    {error}
-                </span>
+                <ErrorNotice message={error} />
             )}
         </div>
     );

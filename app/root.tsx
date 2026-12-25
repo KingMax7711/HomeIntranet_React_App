@@ -1,3 +1,4 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
 import {
     isRouteErrorResponse,
     Links,
@@ -75,20 +76,22 @@ function AuthBootstrap() {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-    let message = "Oops!";
-    let details = "An unexpected error occurred.";
-    let stack: string | undefined;
+    if (isRouteErrorResponse(error) && error.status === 404) return <NotFound />;
 
-    if (isRouteErrorResponse(error)) {
-        message = error.status === 404 ? "404" : "Error";
-        details =
-            error.status === 404
-                ? "The requested page could not be found."
-                : error.statusText || details;
-    } else if (import.meta.env.DEV && error && error instanceof Error) {
-        details = error.message;
-        stack = error.stack;
-    }
-
-    return <NotFound />;
+    return (
+        <main className="min-h-dvh grid place-items-center bg-base-200 p-4">
+            <section className="card w-full max-w-md bg-base-100 shadow-sm">
+                <div className="card-body">
+                    <h1 className="card-title">Impossible d’afficher cette page</h1>
+                    <ErrorNotice message="Un problème est survenu dans NestBoard. Recharge la page ou reviens à l’accueil." />
+                    <div className="card-actions mt-3">
+                        <button className="btn btn-primary" onClick={() => window.location.reload()}>
+                            Recharger
+                        </button>
+                        <a className="btn btn-ghost" href="/">Retour à l’accueil</a>
+                    </div>
+                </div>
+            </section>
+        </main>
+    );
 }

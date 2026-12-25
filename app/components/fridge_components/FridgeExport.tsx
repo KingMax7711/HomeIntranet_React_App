@@ -1,3 +1,4 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
 import PrintInventory from "./PrintInventory";
 import InventoryPreview from "./InventoryPreview";
 import { capitalizeAllWords } from "~/tools/formater";
@@ -220,12 +221,7 @@ export default function FridgeExport({ fridges, houseId, active, fromNotificatio
                                 </section>
                             </div>
                             {!offline && catalog === "error" && (
-                                <div role="alert" className="flex items-center justify-between flex-wrap gap-2 text-sm">
-                                    Données indisponibles.
-                                    <button type="button" className="btn btn-sm min-h-11" onClick={() => setRetry(n => n + 1)}>
-                                        Réessayer
-                                    </button>
-                                </div>
+                                <ErrorNotice message="Données indisponibles." onRetry={() => setRetry(n => n + 1)} />
                             )}
                             {!offline && catalog === "loading" && <p className="text-sm">Chargement des données…</p>}
                             {counts.rows > 0 && (sort !== "category" || catalog === "ready") && (
@@ -256,7 +252,7 @@ export default function FridgeExport({ fridges, houseId, active, fromNotificatio
                                 </details>
                             )}
                             <div className="sticky bottom-0 bg-base-200 py-2 space-y-2">
-                                {offline && <p role="alert" className="text-sm">Synchronisation interrompue. Le stock peut avoir changé.</p>}
+                                {offline && <ErrorNotice message="Synchronisation interrompue. Le stock peut avoir changé." />}
                                 <p role="status" className="rounded-xl bg-primary/10 text-primary p-3 text-center font-semibold text-sm">
                                     {!selected.length ? "Sélectionne au moins un frigo."
                                         : !counts.lots ? "Aucun produit dans cette sélection."
@@ -270,7 +266,7 @@ export default function FridgeExport({ fridges, houseId, active, fromNotificatio
                             {current ? <InventoryPreview key={current.url} blob={current.blob} /> : (
                                 <div className="h-full flex flex-col gap-3 justify-center items-center rounded-2xl bg-base-100 p-4 text-center">
                                     {ready && !failed && <span className="loading loading-spinner text-primary" />}
-                                    <p role="status">{message}</p>
+                                    {!(failed && ready) && <p role="status">{message}</p>}
                                 </div>
                             )}
                         </div>
@@ -279,7 +275,7 @@ export default function FridgeExport({ fridges, houseId, active, fromNotificatio
                                 {preview ? "Réglages" : "Aperçu"}
                             </button>
                             {failed && ready && (
-                                <button type="button" className="btn min-h-11" onClick={() => setAttempt(n => n + 1)}>Réessayer</button>
+                                <ErrorNotice message={message} onRetry={() => setAttempt(n => n + 1)} />
                             )}
                             {current ? (
                                 <>
@@ -289,7 +285,7 @@ export default function FridgeExport({ fridges, houseId, active, fromNotificatio
                                         <FileDown size={17} /> Télécharger<span className="hidden sm:inline">le PDF</span>
                                     </a>
                                 </>
-                            ) : (
+                            ) : !failed && (
                                 <span className="text-sm flex-1 text-right" role="status">{message}</span>
                             )}
                         </div>

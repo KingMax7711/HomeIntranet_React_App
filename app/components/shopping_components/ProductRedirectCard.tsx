@@ -1,3 +1,5 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
 import { apiClient } from "~/api/apiClient";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
@@ -19,6 +21,7 @@ export default function ProductRedirectCard() {
     const [loadingRecurrences, setLoadingRecurrences] = useState(false);
     const [refreshRecurrencesIndex, setRefreshRecurrencesIndex] = useState(0);
 
+    const [error, setError] = useState("");
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -37,16 +40,21 @@ export default function ProductRedirectCard() {
                 setTotalCategories(r.data.categories_total);
                 setTotalMalls(r.data.malls_total);
                 setTotalRecurrences(r.data.recurrences_total);
+                setError("");
             } catch (e) {
+                if (controller.signal.aborted) return;
+                setError(apiErrorMessage(e, "Impossible de charger le résumé du catalogue."));
                 setTotalProducts(null);
                 setTotalCategories(null);
                 setTotalMalls(null);
                 setTotalRecurrences(null);
             } finally {
-                setLoading(false);
-                setLoadingCategories(false);
-                setLoadingMalls(false);
-                setLoadingRecurrences(false);
+                if (!controller.signal.aborted) {
+                    setLoading(false);
+                    setLoadingCategories(false);
+                    setLoadingMalls(false);
+                    setLoadingRecurrences(false);
+                }
             }
         })();
 
@@ -73,6 +81,7 @@ export default function ProductRedirectCard() {
             <input type="checkbox" />
             <div className="collapse-title text-lg font-semibold">Catalogues</div>
             <div className="collapse-content">
+                <ErrorNotice message={error} className="mb-3" onRetry={() => setRefreshIndex(i => i + 1)} retrying={loading} />
                 <h3 className="font-semibold">Produits</h3>
                 <p className="text-sm opacity-80 mt-1">
                     {loading ? (
@@ -80,7 +89,7 @@ export default function ProductRedirectCard() {
                     ) : totalProducts !== null ? (
                         `Le catalogue contient ${totalProducts} produit${totalProducts > 1 ? "s" : ""}.`
                     ) : (
-                        <span className="text-error">Indisponible</span>
+                        <span aria-hidden="true">—</span>
                     )}
                 </p>
                 <div className="flex gap-2 mt-3">
@@ -109,7 +118,7 @@ export default function ProductRedirectCard() {
                     ) : totalCategories !== null ? (
                         `Le catalogue contient ${totalCategories} catégorie${totalCategories > 1 ? "s" : ""}.`
                     ) : (
-                        <span className="text-error">Indisponible</span>
+                        <span aria-hidden="true">—</span>
                     )}
                 </p>
                 <div className="flex gap-2 mt-3">
@@ -138,7 +147,7 @@ export default function ProductRedirectCard() {
                     ) : totalRecurrences !== null ? (
                         `Il y a actuellement ${totalRecurrences} récurrence${totalRecurrences > 1 ? "s" : ""}.`
                     ) : (
-                        <span className="text-error">Indisponible</span>
+                        <span aria-hidden="true">—</span>
                     )}
                 </p>
                 <div className="flex gap-2 mt-3">
@@ -167,7 +176,7 @@ export default function ProductRedirectCard() {
                     ) : totalMalls !== null ? (
                         `La liste contient ${totalMalls} magasin${totalMalls > 1 ? "s" : ""}.`
                     ) : (
-                        <span className="text-error">Indisponible</span>
+                        <span aria-hidden="true">—</span>
                     )}
                 </p>
                 <div className="flex gap-2 mt-3">

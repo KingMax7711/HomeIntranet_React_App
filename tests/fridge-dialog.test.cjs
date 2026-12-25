@@ -14,6 +14,8 @@ function component(name, exportName = "default") {
     });
     const output = {};
     const load = id => {
+        if (id === "~/components/ErrorNotice") return require("./load-error-notice.cjs");
+        if (id === "~/api/errors") return require("./load-errors.cjs");
         if (id === "~/api/apiClient") return {};
         if (id === "~/tools/catalogSearch") return require("./load-search.cjs");
         if (id === "~/tools/formater") return { capitalizeAllWords: x => x, capitalizeFirstLetter: x => x, formatDate: x => x };

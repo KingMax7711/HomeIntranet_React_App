@@ -1,3 +1,6 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
+import { useActionError } from "~/components/action-errors";
+import { apiErrorMessage } from "~/api/errors";
 import StarterCatalogue from "~/components/shopping_components/StarterCatalogue";
 import { searchProducts } from "~/tools/catalogSearch";
 import type { Route } from "./+types/shopping_products";
@@ -24,6 +27,7 @@ export function meta({}: Route.MetaArgs) {
 }
 
 export default function ShoppingProducts() {
+    const reportError = useActionError();
     const shoppingList = useShoppingListStore((s) => s.view);
 
     const [products, setProducts] = useState<ProductCatalogItem[]>([]);
@@ -75,7 +79,7 @@ export default function ShoppingProducts() {
     const handleAddToList = (product: ProductCatalogItem) => {
         const listId = shoppingList?.id;
         if (!listId) {
-            alert("Aucune liste de courses active.");
+            reportError("Aucune liste de courses active.");
             return;
         }
 
@@ -103,14 +107,7 @@ export default function ShoppingProducts() {
                 await apiClient.post(endpointRegisterArticle, payload);
                 setAddToListById((prev) => ({ ...prev, [product.id]: "added" }));
             } catch (e) {
-                const detail = axios.isAxiosError(e)
-                    ? (e.response?.data as any)?.detail
-                    : undefined;
-                alert(
-                    typeof detail === "string" && detail.trim()
-                        ? detail
-                        : "Impossible d’ajouter l’article à la liste.",
-                );
+                reportError(apiErrorMessage(e, "Impossible d’ajouter l’article à la liste."));
                 setAddToListById((prev) => ({ ...prev, [product.id]: "idle" }));
             }
         })();
@@ -125,14 +122,7 @@ export default function ShoppingProducts() {
                 await apiClient.delete(`/products/delete/${id}`);
                 setRefreshIndex((v) => v + 1);
             } catch (e) {
-                const detail = axios.isAxiosError(e)
-                    ? (e.response?.data as any)?.detail
-                    : undefined;
-                alert(
-                    typeof detail === "string" && detail.trim()
-                        ? detail
-                        : "Une erreur est survenue lors de la suppression du produit.",
-                );
+                reportError(apiErrorMessage(e, "Impossible de supprimer le produit."));
             }
         })();
     };
@@ -152,7 +142,6 @@ export default function ShoppingProducts() {
                 setStatus("loaded");
             } catch (e) {
                 if (axios.isAxiosError(e) && e.code === "ERR_CANCELED") return;
-                console.error("Failed to fetch products", e);
                 setProducts([]);
                 setCategories([]);
                 setStatus("error");
@@ -227,7 +216,7 @@ export default function ShoppingProducts() {
                             Chargement…
                         </p>
                     ) : status === "error" ? (
-                        <p className="text-sm text-error">Indisponible</p>
+                        <ErrorNotice message="Impossible de charger les produits." onRetry={() => setRefreshIndex(n => n + 1)} />
                     ) : filteredProducts.length === 0 ? (
                         <p className="text-sm opacity-70 text-center">
                             {searchQuery.trim()

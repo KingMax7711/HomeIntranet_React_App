@@ -1,3 +1,5 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
 import axios from "axios";
 import { useEffect, useRef, useState } from "react";
 import { BellRing, BellOff, Send } from "lucide-react";
@@ -10,6 +12,7 @@ export default function PushDevice() {
     const [device, setDevice] = useState<number | null>(null);
     const [paused, setPaused] = useState(false);
     const [busy, setBusy] = useState(true);
+    const [errorMessage, setErrorMessage] = useState("");
     const [message, setMessage] = useState("");
     const [retry, setRetry] = useState(0);
     const manager = useRef<PushManager | null>(null);
@@ -24,6 +27,7 @@ export default function PushDevice() {
         async function init() {
             setBusy(true);
             setMessage("");
+            setErrorMessage("");
             const { data } = await apiClient.get(base + "/config", { signal });
             if (!data.enabled) {
                 setMessage("Les notifications push sont désactivées sur ce serveur.");
@@ -43,8 +47,8 @@ export default function PushDevice() {
             }
             key.current = Uint8Array.from(bytes, c => c.charCodeAt(0));
         }
-        init().catch(() => {
-            if (!signal.aborted) setMessage("Vérification de l’abonnement impossible.");
+        init().catch((e) => {
+            if (!signal.aborted) setErrorMessage(apiErrorMessage(e, "Vérification de l’abonnement impossible."));
         }).finally(() => { if (!signal.aborted) setBusy(false); });
         return () => { active.current = false; controller.abort(); };
     }, [retry]);
@@ -53,6 +57,7 @@ export default function PushDevice() {
         if (busy || !manager.current || !key.current) return;
         setBusy(true);
         setMessage("");
+        setErrorMessage("");
         try {
             if (action === "subscribe") {
                 const subscription = sub.current ?? await manager.current.subscribe({
@@ -86,22 +91,22 @@ export default function PushDevice() {
                     await sub.current?.unsubscribe().catch(() => false);
                     sub.current = null;
                 }
-                setMessage("L’abonnement n’est plus actif. Abonne à nouveau cet appareil.");
+                setErrorMessage("L’abonnement n’est plus actif. Abonne à nouveau cet appareil.");
             } else if (status === 409) {
                 setPaused(true);
-                setMessage("Appareil en pause. Réactive-le dans Mes appareils.");
-            } else if (status === 429) setMessage("Attends 30 secondes avant un autre test.");
-            else if (status === 422) setMessage("Abonnement non reconnu. Retire l’abonnement local et réessaie.");
-            else setMessage("Impossible de terminer cette action. Vérifie ta connexion et réessaie.");
+                setErrorMessage("Appareil en pause. Réactive-le dans Mes appareils.");
+            } else if (status === 429) setErrorMessage("Attends 30 secondes avant un autre test.");
+            else if (status === 422) setErrorMessage("Abonnement non reconnu. Retire l’abonnement local et réessaie.");
+            else setErrorMessage(apiErrorMessage(error, "Impossible de terminer cette action. Vérifie ta connexion et réessaie."));
         } finally {
             setBusy(false);
         }
     }
 
     return <div className="space-y-3">
-        <p role="status" className="text-sm">{busy ? "Vérification en cours…" : message ||
+        {errorMessage ? <ErrorNotice message={errorMessage} /> : <p role="status" className="text-sm">{busy ? "Vérification en cours…" : message ||
             (device && paused ? "En pause. Réactive les notifications dans Mes appareils." :
-                device ? "Cet appareil est abonné." : "Abonne cet appareil pour recevoir un test.")}</p>
+                device ? "Cet appareil est abonné." : "Abonne cet appareil pour recevoir un test.")}</p>}
         <div className="flex flex-wrap gap-2">
             {key.current ? <>
                 {device ? <button type="button" className="btn btn-primary" disabled={busy || paused}

@@ -1,3 +1,5 @@
+import { apiErrorMessage } from "~/api/errors";
+import { ErrorNotice } from "~/components/ErrorNotice";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Bell, ChevronRight, MonitorSmartphone, Smartphone, Trash2 } from "lucide-react";
@@ -47,8 +49,8 @@ export default function PushDevices() {
                 setItems(data.sort((a, b) => Number(b.id === id) - Number(a.id === id)));
                 setCurrent(id);
             })
-            .catch(() => {
-                if (!options.signal.aborted) setError("Impossible de charger tes appareils.");
+            .catch((e) => {
+                if (!options.signal.aborted) setError(apiErrorMessage(e, "Impossible de charger tes appareils."));
             });
         return () => controller.abort();
     }, [refresh]);
@@ -87,8 +89,8 @@ export default function PushDevices() {
                 setMessage("Appareil mis à jour.");
             }
             dialog.current?.close();
-        } catch {
-            setError("Modification impossible. Actualise la liste et réessaie.");
+        } catch (e) {
+            setError(apiErrorMessage(e, "Modification impossible. Actualise la liste et réessaie."));
         } finally {
             setBusy(false);
         }
@@ -104,7 +106,7 @@ export default function PushDevices() {
                 onClick={() => { setMessage(""); setRefresh(v => v + 1); }}>Actualiser</button>
         </div>
         <p className="text-sm opacity-75">Gère les appareils abonnés aux notifications de ton compte. Les mettre en pause ou les retirer ne déconnecte pas les sessions.</p>
-        {!selected && error && <p role="alert" className="text-error">{error}</p>}
+        {!selected && error && <ErrorNotice message={error} onRetry={() => setRefresh(n => n + 1)} />}
         {message && <p role="status" className="text-sm font-semibold">{message}</p>}
         {!items && !error && <p role="status">Chargement des appareils…</p>}
         {items && <div className="divide-y divide-base-300 rounded-xl border border-base-300 bg-base-100 px-3 sm:px-4">
@@ -155,7 +157,7 @@ export default function PushDevices() {
                         <Trash2 size={16} /> Retirer cet appareil
                     </button>
                 </>}
-                {error && <p role="alert" className="text-sm text-error">{error}</p>}
+                {error && <ErrorNotice message={error} />}
                 <div className="flex flex-wrap justify-end gap-2">
                     <button type="button" className="btn btn-ghost" disabled={busy}
                         onClick={() => dialog.current?.close()}>Annuler</button>

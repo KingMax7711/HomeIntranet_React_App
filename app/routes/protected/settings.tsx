@@ -1,6 +1,7 @@
+import { ErrorNotice, FieldError } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
 import type { Route } from "./+types/settings";
 import { useEffect, useState } from "react";
-import axios from "axios";
 import { Link, useSearchParams } from "react-router";
 import NotificationPreferences from "~/components/notification-preferences";
 import { Bell, Download, Eye, EyeOff, MonitorSmartphone, ShieldCheck, UserRound } from "lucide-react";
@@ -100,14 +101,7 @@ export default function Settings() {
             await ensureSession();
             setProfileMessage("Profil mis à jour avec succès.");
         } catch (e) {
-            if (axios.isAxiosError(e)) {
-                const detail = e.response?.data;
-                setProfileError(
-                    `Impossible de mettre à jour le profil: ${String(detail ?? e.message)}`,
-                );
-            } else {
-                setProfileError(`Erreur inattendue: ${String(e)}`);
-            }
+            setProfileError(apiErrorMessage(e, "Impossible de mettre à jour ton profil."));
         } finally {
             setIsUpdatingProfile(false);
         }
@@ -139,20 +133,7 @@ export default function Settings() {
             setNewPassword("");
             setConfirmPassword("");
         } catch (e) {
-            if (axios.isAxiosError(e)) {
-                if (e.response?.status === 400) {
-                    setPasswordError(
-                        "Le mot de passe actuel est incorrect. Veuillez réessayer.",
-                    );
-                } else {
-                    const detail = e.response?.data;
-                    setPasswordError(
-                        `Impossible de mettre à jour le mot de passe: ${String(detail ?? e.message)}`,
-                    );
-                }
-            } else {
-                setPasswordError(`Erreur inattendue: ${String(e)}`);
-            }
+            setPasswordError(apiErrorMessage(e, "Impossible de modifier ton mot de passe."));
         } finally {
             setIsUpdatingPassword(false);
         }
@@ -177,14 +158,7 @@ export default function Settings() {
             );
             await endSession("LOGOUT");
         } catch (e) {
-            if (axios.isAxiosError(e)) {
-                const detail = e.response?.data;
-                setSessionError(
-                    `Impossible de terminer toutes les sessions: ${String(detail ?? e.message)}`,
-                );
-            } else {
-                setSessionError(`Erreur inattendue: ${String(e)}`);
-            }
+            setSessionError(apiErrorMessage(e, "Impossible de terminer les sessions."));
         } finally {
             setIsEndingSessions(false);
         }
@@ -274,12 +248,12 @@ export default function Settings() {
                                     <input type="text" className="input w-full rounded-xl" autoComplete={complete}
                                         minLength={2} placeholder={label} value={value}
                                         onChange={event => update(event.target.value)} />
-                                    {value.trim().length === 1 && <span className="text-xs text-error">2 caractères minimum</span>}
+                                    {value.trim().length === 1 && <FieldError message="2 caractères minimum" />}
                                 </label>
                             ))}
                         </div>
                         {profileMessage && <p role="status" className="text-sm">{profileMessage}</p>}
-                        {profileError && <p role="alert" className="text-sm text-error">{profileError}</p>}
+                        {profileError && <ErrorNotice message={profileError} />}
                         <div className="flex justify-end">
                             <button className="btn btn-primary" onClick={handleUpdateProfile} disabled={isProfileButtonDisabled}>
                                 {isUpdatingProfile && <span className="loading loading-spinner loading-xs" />}
@@ -315,13 +289,13 @@ export default function Settings() {
                                         </button>
                                     </div>
                                     {value && id === "confirm" && value !== newPassword ?
-                                        <p className="text-xs text-error">Les mots de passe ne correspondent pas.</p> :
-                                        value && value.length < 6 && <p className="text-xs text-error">6 caractères minimum</p>}
+                                        <FieldError message="Les mots de passe ne correspondent pas." /> :
+                                        value && value.length < 6 && <FieldError message="6 caractères minimum" />}
                                 </div>
                             ))}
                         </div>
                         {passwordMessage && <p role="status" className="text-sm">{passwordMessage}</p>}
-                        {passwordError && <p role="alert" className="text-sm text-error">{passwordError}</p>}
+                        {passwordError && <ErrorNotice message={passwordError} />}
                         <div className="flex justify-end">
                             <button className="btn btn-primary h-auto py-2" onClick={handleUpdatePassword}
                                 disabled={isPasswordButtonDisabled}>
@@ -338,7 +312,7 @@ export default function Settings() {
                                 Se déconnecter de tous les appareils
                             </button>
                             {sessionMessage && <p role="status" className="text-sm">{sessionMessage}</p>}
-                            {sessionError && <p role="alert" className="text-sm text-error">{sessionError}</p>}
+                            {sessionError && <ErrorNotice message={sessionError} />}
                         </div>
                     </>}
                 </section>

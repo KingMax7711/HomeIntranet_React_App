@@ -1,3 +1,4 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
 import { capitalizeFirstLetter } from "~/tools/formater";
 import { notificationDestination } from "~/tools/notification-targets";
 import { ArrowRight, Bell, BellOff, CheckCheck, House,
@@ -88,10 +89,8 @@ function Panel({ close }: { close: () => void }) {
                     <CheckCheck size={16} aria-hidden /> Tout marquer comme lu
                 </button>
             </div>
-            {error && <div role="alert" className="p-2 text-sm">{error}
-                <button className="btn btn-xs ml-1" disabled={refreshing} onClick={actions.refresh}>Réessayer</button>
-            </div>}
-            {actionError && <p role="alert" className="p-2 text-sm text-error">{actionError}</p>}
+            {error && <ErrorNotice message={error} onRetry={actions.refresh} retrying={refreshing} className="my-2" />}
+            {actionError && <ErrorNotice message={actionError} />}
             {!data && !error && <div role="status" className="py-6 text-center">
                 <span className="loading loading-spinner loading-sm" /> Chargement…
             </div>}

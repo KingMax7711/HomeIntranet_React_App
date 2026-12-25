@@ -77,6 +77,11 @@ export const setupApiInterceptors = (options: SetupInterceptorsOptions) => {
         },
         async error => {
             const config = error?.config;
+            // Écarter aussi les refus tardifs d’une maison ou d’une session précédente.
+            if (config && !config.skipAuth && config.sessionKey !== undefined &&
+                config.sessionKey !== options.sessionKey()) {
+                throw new axios.CanceledError("Session modifiée");
+            }
             if (error?.response?.status !== 401 || !config || config.skipAuthRefresh ||
                 config.skipAuth || config.signal?.aborted || config.sessionKey !== options.sessionKey()) {
                 throw error;
@@ -93,7 +98,9 @@ export const setupApiInterceptors = (options: SetupInterceptorsOptions) => {
                 // Le store d'authentification traite déjà les refus 401/403 du renouvellement.
                 await renew(config.sessionKey);
             }
-            if (config.signal?.aborted || config.sessionKey !== options.sessionKey()) throw error;
+            if (config.signal?.aborted || config.sessionKey !== options.sessionKey()) {
+                throw new axios.CanceledError("Session modifiée");
+            }
             setAuthHeader(config.headers, options.getAccessToken() ?? "");
             return apiClient.request(config);
         },

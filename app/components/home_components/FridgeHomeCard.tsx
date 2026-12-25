@@ -1,3 +1,4 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { ArrowRight, CalendarX, ChevronRight, Clock3, ShoppingBasket } from "lucide-react";
@@ -86,18 +87,10 @@ export default function FridgeHomeCard({ houseId }: { houseId: number | null }) 
                 {!houseId ? (
                     <p className="opacity-70">Rejoins une maison pour partager son inventaire.</p>
                 ) : error ? (
-                    <div role="alert" className="flex flex-wrap items-center gap-2">
-                        Inventaire indisponible.
-                        <button
-                            className="btn btn-sm"
-                            onClick={() => {
+                    <ErrorNotice message="Inventaire indisponible." onRetry={() => {
                                 setError(false);
                                 setRetry((n) => n + 1);
-                            }}
-                        >
-                            Réessayer
-                        </button>
-                    </div>
+                            }} />
                 ) : !summary ? (
                     <span role="status" className="opacity-70">
                         Chargement des frigos…

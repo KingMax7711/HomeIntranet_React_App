@@ -1,3 +1,5 @@
+import { ErrorNotice, FieldError } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
 import { digestEndpoint, isDigestTime, type DigestSettings } from "~/types/notifications";
 import { ArrowRight, Bell, Clock3, MonitorSmartphone, Moon, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -56,8 +58,8 @@ export default function NotificationPreferences() {
                 setSaved(data);
                 setDraft(data);
             })
-            .catch(() => {
-                if (!controller.signal.aborted) setError("Impossible de charger tes préférences.");
+            .catch((error) => {
+                if (!controller.signal.aborted) setError(apiErrorMessage(error, "Impossible de charger tes préférences."));
             });
         return () => request.current?.abort();
     }, [retry]);
@@ -93,8 +95,8 @@ export default function NotificationPreferences() {
             setSuccess(true);
             setDraft(data);
             actions.preferencesChanged(data["display.toast"]);
-        } catch {
-            if (!controller.signal.aborted) setError("Enregistrement impossible. Réessaie.");
+        } catch (error) {
+            if (!controller.signal.aborted) setError(apiErrorMessage(error, "Enregistrement impossible. Réessaie."));
         } finally {
             if (!controller.signal.aborted) setSaving(false);
         }
@@ -102,10 +104,7 @@ export default function NotificationPreferences() {
 
     if (!saved || !draft) {
         return error ? (
-            <div role="alert" className="space-y-3">
-                <p>{error}</p>
-                <button className="btn btn-sm" onClick={() => setRetry(n => n + 1)}>Réessayer</button>
-            </div>
+            <ErrorNotice message={error} onRetry={() => setRetry(n => n + 1)} />
         ) : <p role="status">Chargement des préférences…</p>;
     }
 
@@ -187,7 +186,7 @@ export default function NotificationPreferences() {
                             </label>)}
                     </div>
                     {validQuiet ? <p className="text-xs opacity-75">Heure de Paris{draft.quiet_start > draft.quiet_end ? " · Fin le lendemain" : ""}</p> :
-                        <p role="alert">Choisis deux horaires valides et différents.</p>}
+                        <FieldError message="Choisis deux horaires valides et différents." />}
                 </div>}
                 <div className="flex items-center justify-between gap-2 border-t border-base-300 pt-3">
                     <div><h4 className="text-sm font-semibold">Toujours masquer le contenu</h4>
@@ -202,7 +201,7 @@ export default function NotificationPreferences() {
             </section>
             {success && <p role="status" className="text-sm font-semibold">Préférences enregistrées.</p>}
             {changed.length > 0 && <div className="sticky bottom-2 z-10 rounded-xl border border-base-300 bg-base-100 p-2 shadow-md">
-                {error && <p role="alert" className="p-2 text-sm text-error">{error}</p>}
+                {error && <ErrorNotice message={error} />}
                 <div className="flex flex-wrap justify-end gap-2">
                     <button className="btn btn-ghost" disabled={saving}
                         onClick={() => { setDraft(saved); setError(""); }}>Annuler</button>

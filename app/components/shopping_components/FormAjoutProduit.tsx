@@ -1,5 +1,6 @@
+import { ErrorNotice, FieldError } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
 import { resolveCategory, smartNameSearch } from "~/tools/catalogSearch";
-import axios from "axios";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { apiClient } from "~/api/apiClient";
@@ -111,14 +112,7 @@ export default function FormAjoutProduit({
             setCategoryMenuOpen(false);
             closeDialog();
         } catch (e) {
-            const detail = axios.isAxiosError(e)
-                ? (e.response?.data as any)?.detail
-                : undefined;
-            setSubmitError(
-                typeof detail === "string" && detail.trim()
-                    ? detail
-                    : "Impossible d’ajouter le produit.",
-            );
+            setSubmitError(apiErrorMessage(e, "Impossible d’ajouter le produit."));
         }
     });
 
@@ -162,9 +156,7 @@ export default function FormAjoutProduit({
                                 })}
                             />
                             {errors.name ? (
-                                <p className="text-sm text-error mt-1">
-                                    {String(errors.name.message)}
-                                </p>
+                                <FieldError message={errors.name.message} />
                             ) : null}
                         </div>
                         <div className="form-control">
@@ -229,9 +221,7 @@ export default function FormAjoutProduit({
                                 })}
                             />
                             {errors.defaultPrice ? (
-                                <p className="text-sm text-error mt-1">
-                                    {String(errors.defaultPrice.message)}
-                                </p>
+                                <FieldError message={errors.defaultPrice.message} />
                             ) : null}
                         </div>
 
@@ -262,9 +252,7 @@ export default function FormAjoutProduit({
                 </section>
 
                 {submitError ? (
-                    <div className="alert alert-error">
-                        <span>{submitError}</span>
-                    </div>
+                    <ErrorNotice message={submitError} />
                 ) : null}
 
                 <div className="flex items-center justify-end gap-3">
