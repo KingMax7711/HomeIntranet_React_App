@@ -1,11 +1,13 @@
 import FridgeDigest from "~/components/fridge-digest";
 import { CheckCheck, ChevronLeft, ChevronRight, SlidersHorizontal, Settings } from "lucide-react";
 import { useEffect } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import { apiClient } from "~/api/apiClient";
+import type { InboxItem } from "~/types/notifications";
 import { NotificationEntry } from "~/components/notification-bell";
 import { useNotificationActions, useNotifications } from "~/components/notification-provider";
 import { useAuthStore } from "~/stores/auth";
-import { groupNotifications } from "~/tools/notification-targets";
+import { groupNotifications, notificationDestination } from "~/tools/notification-targets";
 
 export const meta = () => [{ title: "NestBoard - Notifications" }];
 
@@ -16,6 +18,26 @@ export default function Notifications() {
     const { history, unreadCount, error, actionError, pending, refreshing } = useNotifications(s => s);
     const userId = useAuthStore(s => s.user?.id);
     const house = useAuthStore(s => s.user?.house_id);
+    const navigate = useNavigate();
+    const push = params.get("push");
+    useEffect(() => {
+        if (!push || !userId || !house || !/^[1-9]\d{0,9}$/.test(push)) return;
+        const controller = new AbortController();
+        const { signal } = controller;
+        type Destination = Pick<InboxItem, "target" | "payload"> & { unreadId: number | null };
+        void apiClient.get<Destination>("/notifications/push/" + push + "/destination", { signal, timeout: 8000 })
+            .then(({ data }) => {
+                if (signal.aborted) return;
+                const destination = notificationDestination(data);
+                if (!destination) throw new Error();
+                if (data.unreadId) void actions.markRead(data.unreadId);
+                navigate(destination.path, { replace: true, state: { notification: destination.state } });
+            }).catch(() => {
+                if (!signal.aborted) navigate("/notifications", { replace: true });
+            });
+        return () => controller.abort();
+    }, [actions, push, userId, house, navigate]);
+
     const unread = params.get("vue") === "non-lues";
     const value = params.get("module");
     const module = value === "shopping" || value === "house" || value === "fridge" ? value : undefined;
