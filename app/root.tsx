@@ -12,9 +12,12 @@ import "./app.css";
 import { useEffect, useRef } from "react";
 import { useAuthStore } from "./stores/auth";
 import NotFound from "./components/404";
+import { InstallationProvider } from "./components/installation";
 
 export const links: Route.LinksFunction = () => [
     { rel: "icon", href: "/logo.ico" },
+    { rel: "manifest", href: "/manifest.webmanifest" },
+    { rel: "apple-touch-icon", sizes: "180x180", href: "/nestboard-180.png" },
     { rel: "preconnect", href: "https://fonts.googleapis.com" },
     {
         rel: "preconnect",
@@ -32,6 +35,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <html lang="fr" data-theme="neogendMain">
             <head>
                 <meta charSet="utf-8" />
+                <meta name="theme-color" content="#0c1c8c" />
+                <meta name="apple-mobile-web-app-title" content="NestBoard" />
                 <meta name="viewport" content="width=device-width, initial-scale=1" />
                 <Meta />
                 <Links />
@@ -49,7 +54,9 @@ export default function App() {
     return (
         <>
             <AuthBootstrap />
-            <Outlet />
+            <InstallationProvider>
+                <Outlet />
+            </InstallationProvider>
         </>
     );
 }

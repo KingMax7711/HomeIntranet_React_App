@@ -68,6 +68,26 @@ const getHttpStatus = (e: unknown): number | undefined => {
 };
 
 let sessionEpoch = 0;
+
+// Révoquer localement même si le jeton est expiré. Ne jamais renouveler une session terminée.
+async function detachPush(token: string, epoch: number) {
+    if (typeof window === "undefined" || !navigator.serviceWorker) return;
+    const registration = await navigator.serviceWorker.getRegistration("/");
+    const subscription = await registration?.pushManager?.getSubscription();
+    if (!subscription || sessionEpoch !== epoch) return;
+    const body = subscription.toJSON();
+    const local = subscription.unsubscribe().catch(() => false);
+    if (token) {
+        const options = {
+            headers: { Authorization: "Bearer " + token }, skipAuth: true, skipAuthRefresh: true, timeout: 5000,
+        };
+        const { data } = await apiClient.post("/notifications/push/current", body, options);
+        if (data.id && sessionEpoch === epoch) {
+            await apiClient.delete("/notifications/push/subscriptions/" + data.id, options);
+        }
+    }
+    await local;
+}
 // Le contrôle périodique du profil et les intercepteurs partagent le même renouvellement.
 let renewal: { epoch: number; promise: Promise<string> } | undefined;
 
@@ -99,6 +119,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     endSession: async (reason: EndSessionReason = "LOGOUT") => {
         log("info", `Fin de session (${reason})`);
         sessionEpoch++;
+        if (get().user) void detachPush(get().token, sessionEpoch).catch(() => {});
         get().stopHeartbeat();
         set({ token: "", user: null, _inFlight: null });
         if (["FORCED", "TOKEN_VERSION"].includes(reason))

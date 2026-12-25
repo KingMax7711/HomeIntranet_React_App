@@ -3,7 +3,9 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import { Link, useSearchParams } from "react-router";
 import NotificationPreferences from "~/components/notification-preferences";
-import { Bell, Eye, EyeOff, MonitorSmartphone, ShieldCheck, UserRound } from "lucide-react";
+import { Bell, Download, Eye, EyeOff, MonitorSmartphone, ShieldCheck, UserRound } from "lucide-react";
+import { Installation } from "~/components/installation";
+import PushDevices from "~/components/push-devices";
 import { apiClient } from "~/api/apiClient";
 import { useAuthStore } from "../../stores/auth";
 import { capitalizeFirstLetter, formatDate } from "~/tools/formater";
@@ -195,7 +197,8 @@ export default function Settings() {
 
     const [params] = useSearchParams();
     const requested = params.get("section");
-    const section = requested === "notifications" || requested === "securite" ? requested : "profil";
+    const section = requested === "notifications" || requested === "securite" || requested === "installation" || requested === "appareils"
+        ? requested : "profil";
     useEffect(() => {
         if (section === "securite") return;
         setCurrentPassword("");
@@ -211,6 +214,8 @@ export default function Settings() {
     const sections = [
         { id: "profil", label: "Profil", icon: UserRound },
         { id: "notifications", label: "Notifications", icon: Bell },
+        { id: "appareils", label: "Mes appareils", icon: MonitorSmartphone },
+        { id: "installation", label: "Installation", icon: Download },
         { id: "securite", label: "Sécurité", icon: ShieldCheck },
     ];
 
@@ -228,7 +233,7 @@ export default function Settings() {
                             <p className="truncate text-sm opacity-70" title={user?.email}>{user?.email}</p>
                         </div>
                     </div>
-                    <nav aria-label="Rubriques des paramètres" className="grid grid-cols-3 gap-1 rounded-xl bg-base-300 p-1 lg:grid-cols-1">
+                    <nav aria-label="Rubriques des paramètres" className="grid grid-cols-2 gap-1 rounded-xl bg-base-300 p-1 sm:grid-cols-5 lg:grid-cols-1 [&>a:last-child]:max-sm:col-span-2">
                         {sections.map(({ id, label, icon: Icon }) => (
                             <Link key={id} to={id === "profil" ? "/settings" : "/settings?section=" + id}
                                 aria-current={section === id ? "page" : undefined}
@@ -240,6 +245,8 @@ export default function Settings() {
                 </aside>
                 <section className="min-w-0 space-y-5 rounded-2xl bg-base-200 p-4 shadow-md sm:p-6">
                     {section === "notifications" && <NotificationPreferences key={user?.id} />}
+                    {section === "installation" && <Installation />}
+                    {section === "appareils" && <PushDevices key={user?.id} />}
                     {section === "profil" && <>
                         <h2 className="flex items-center gap-2 text-xl font-bold">
                             <UserRound size={21} className="text-primary" /> Mon profil
