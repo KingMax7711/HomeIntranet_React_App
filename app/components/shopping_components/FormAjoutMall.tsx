@@ -1,4 +1,5 @@
 import axios from "axios";
+import type { MallBase } from "~/types/mall";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { apiClient } from "~/api/apiClient";
@@ -15,7 +16,7 @@ const endpointCreateMall = "/malls/create";
 export default function FormAjoutMall({
     onDone,
 }: {
-    onDone?: () => void | Promise<void>;
+    onDone?: (mall: MallBase) => void | Promise<void>;
 }) {
     const [submitError, setSubmitError] = useState<string | null>(null);
     const formRef = useRef<HTMLFormElement | null>(null);
@@ -71,8 +72,8 @@ export default function FormAjoutMall({
         };
 
         try {
-            await apiClient.post(endpointCreateMall, payload);
-            await onDone?.();
+            const { data } = await apiClient.post<MallBase>(endpointCreateMall, payload);
+            await onDone?.(data);
             reset(defaultValues);
             closeDialog();
         } catch (e) {

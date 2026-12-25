@@ -122,6 +122,8 @@ const getEtagHeader = (headers: unknown): string | null => {
 
 const endpointSynchronize = "/shopping_list_view/shopping_list/synchronize";
 
+let scopeVersion = 0;
+
 export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
     enabled: false,
     status: "idle",
@@ -141,6 +143,8 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
     _setEvent: (evt) => set({ lastEvent: evt }),
 
     clear: () => {
+        scopeVersion++;
+        set({ _inFlight: null, status: "idle" });
         set({ view: null, etag: null, lastSyncAt: null, error: null, lastEvent: "" });
     },
 
@@ -161,6 +165,7 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
     },
 
     ensureSync: async () => {
+        const scope = scopeVersion;
         const state = get();
         if (!state.enabled) return state.view;
         if (state._inFlight) return state._inFlight;
@@ -172,6 +177,7 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
 
             try {
                 const r = await get()._fetchSync();
+                if (scope !== scopeVersion) return null;
 
                 if (r.kind === "no-list") {
                     set({ view: null, etag: null, lastSyncAt: Date.now() });
@@ -198,6 +204,7 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
                 log("info", `Liste mise à jour (v${r.view.version})`);
                 return r.view;
             } catch (e) {
+                if (scope !== scopeVersion) return null;
                 if (axios.isCancel(e)) throw e;
                 const code = getHttpStatus(e);
                 const net = !axios.isAxiosError(e) || !e.response;
@@ -227,16 +234,18 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
         try {
             return await promise;
         } finally {
-            set({ _inFlight: null });
+            if (scope === scopeVersion) set({ _inFlight: null });
         }
     },
 
     forceSync: async () => {
+        const scope = scopeVersion;
         if (!get().enabled) return get().view;
         const ongoing = get()._inFlight;
         if (ongoing) {
             // Une lecture lancée avant une modification ne peut pas la confirmer.
             await ongoing.catch(() => null);
+            if (scope !== scopeVersion) return null;
             if (!get().enabled) return null;
             if (get()._inFlight) return get()._inFlight;
         }
@@ -247,6 +256,7 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
             if (!get().view) get()._setStatus("syncing");
             try {
                 const r = await get()._fetchSync({ ignoreEtag: true });
+                if (scope !== scopeVersion) return null;
                 if (r.kind === "no-list") {
                     set({ view: null, etag: null, lastSyncAt: Date.now() });
                     get()._setStatus("no-list");
@@ -276,7 +286,7 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
         try {
             return await promise;
         } finally {
-            set({ _inFlight: null });
+            if (scope === scopeVersion) set({ _inFlight: null });
         }
     },
 

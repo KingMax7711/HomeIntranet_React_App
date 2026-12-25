@@ -33,6 +33,7 @@ export default function ShoppingHome() {
     >("idle");
 
     const [malls, setMalls] = useState<MallBase[]>([]);
+    const [mallRetry, setMallRetry] = useState(0);
     const [mallsStatus, setMallsStatus] = useState<
         "idle" | "loading" | "loaded" | "error"
     >("idle");
@@ -247,7 +248,8 @@ export default function ShoppingHome() {
                 const r = await apiClient.get<MallBase[]>("/malls/all", {
                     signal: controller.signal,
                 });
-                setMalls(Array.isArray(r.data) ? r.data : []);
+                if (!Array.isArray(r.data)) throw new Error("Liste des magasins invalide");
+                setMalls(r.data);
                 setMallsStatus("loaded");
             } catch (e) {
                 if (axios.isAxiosError(e) && e.code === "ERR_CANCELED") return;
@@ -257,7 +259,7 @@ export default function ShoppingHome() {
         })();
 
         return () => controller.abort();
-    }, []);
+    }, [mallRetry]);
 
     const lastListCard =
         lastListStatus === "loading" ? (
@@ -297,6 +299,12 @@ export default function ShoppingHome() {
                         onCreateFromLast={handleCreateFromLast}
                         selectedMallId={selectedMallId}
                         mallsList={malls}
+                        mallsStatus={mallsStatus}
+                        onRetryMalls={() => setMallRetry(n => n + 1)}
+                        onMallCreated={mall => {
+                            setMalls([mall]);
+                            setSelectedMallId(mall.id);
+                        }}
                         onMallChange={setSelectedMallId}
                     />
                     <ProductRedirectCard />
