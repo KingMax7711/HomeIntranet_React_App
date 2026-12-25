@@ -1,3 +1,4 @@
+import StarterCatalogue from "~/components/shopping_components/StarterCatalogue";
 import { searchProducts } from "~/tools/catalogSearch";
 import type { Route } from "./+types/shopping_products";
 import axios from "axios";
@@ -180,8 +181,8 @@ export default function ShoppingProducts() {
         <div className="pt-4 md:px-4 md:max-w-3/4 xxl:max-w-2/3 mx-auto">
             <div className="card bg-base-300 shadow-xl">
                 <div className="card-body gap-1">
-                    <div className="flex items-center justify-between gap-3">
-                        <h2 className="card-title">Catalogue de produits</h2>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <h2 className="card-title">Articles de la maison</h2>
 
                         <input
                             type="search"
@@ -200,6 +201,9 @@ export default function ShoppingProducts() {
                         </button>
                     </div>
 
+                    <StarterCatalogue empty={status === "loaded" && products.length === 0}
+                        refresh={() => setRefreshIndex(i => i + 1)} />
+
                     <div className="w-full md:hidden mt-3">
                         <div className="form-control flex-1">
                             <input
@@ -211,7 +215,7 @@ export default function ShoppingProducts() {
                             />
                         </div>
                     </div>
-                    <div className="divider">
+                    <div className={filteredProducts.length ? "divider" : "hidden"}>
                         {capitalizeFirstLetter(
                             filteredProducts[0]?.category || "Sans catégorie",
                         )}

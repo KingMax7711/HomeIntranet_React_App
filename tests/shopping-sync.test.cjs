@@ -29,4 +29,11 @@ test("Une actualisation forcée après une lecture en cours récupère la nouvel
     calls[1].resolve({ status: 200, headers: { etag: '"35-3"' }, data: { id: 35, version: 3 } });
     assert.equal((await reload).id, 35);
     assert.equal(store.getState().etag, '"35-3"');
+
+    const stale = store.getState().ensureSync();
+    store.getState().clear();
+    calls[2].resolve({ status: 200, headers: {}, data: { id: 35, version: 4 } });
+    assert.equal(await stale, null);
+    assert.equal(store.getState().view, null);
+    assert.equal(store.getState().etag, null);
 });

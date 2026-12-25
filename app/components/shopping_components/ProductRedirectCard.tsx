@@ -59,6 +59,16 @@ export default function ProductRedirectCard() {
     ]);
 
     return (
+        <>
+        {totalProducts === 0 && (
+            <div className="rounded-2xl border border-primary/15 bg-primary/5 p-4">
+                <h3 className="font-semibold">Prépare ton premier catalogue</h3>
+                <p className="my-2 text-sm">Choisis des essentiels du quotidien ou commence avec tes propres articles. Seule ta maison les verra.</p>
+                <button type="button" className="btn btn-primary" onClick={() => navigate("/shopping_products")}>
+                    Découvrir le catalogue
+                </button>
+            </div>
+        )}
         <div className="collapse collapse-arrow bg-base-300 shadow-xl rounded-box p-3">
             <input type="checkbox" />
             <div className="collapse-title text-lg font-semibold">Catalogues</div>
@@ -178,5 +188,6 @@ export default function ProductRedirectCard() {
                 </div>
             </div>
         </div>
+        </>
     );
 }

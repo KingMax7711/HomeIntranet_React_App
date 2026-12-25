@@ -6,11 +6,19 @@ import Footer from "~/components/footer";
 
 import { useAuthStore } from "../../stores/auth";
 
+import { useShoppingListStore } from "~/stores/shopping_list";
+
 export default function ProtectedLayout() {
+    const scope = useAuthStore(s => [s.user?.id, s.user?.house_id].join("/"));
+    useEffect(() => useAuthStore.subscribe((next, prev) => {
+        if (next.user?.id !== prev.user?.id || next.user?.house_id !== prev.user?.house_id) {
+            useShoppingListStore.getState().clear();
+        }
+    }), []);
     return (
         <div className="min-h-screen flex flex-col">
             <RequireAuth>
-                <NotificationProvider>
+                <NotificationProvider key={scope}>
                     <Navbar />
                     <Outlet />
                     <Footer />
