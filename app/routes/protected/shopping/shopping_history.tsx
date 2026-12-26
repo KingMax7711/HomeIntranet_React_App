@@ -1,4 +1,5 @@
 import { ErrorNotice } from "~/components/ErrorNotice";
+import ShoppingExport from "~/components/shopping_components/export/ShoppingExport";
 import { useActionError } from "~/components/action-errors";
 import { apiErrorMessage } from "~/api/errors";
 import type { Route } from "./+types/shopping_history";
@@ -288,8 +289,8 @@ export default function ShoppingHistory() {
         <div className="pt-4 md:px-4 md:max-w-3/4 xxl:max-w-2/3 mx-auto">
             <div className="card bg-base-300 shadow-xl">
                 <div className="card-body gap-3 md:gap-3">
-                    <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0 mr-auto">
                             <h2 className="card-title">
                                 Détail de la liste #{historyId}
                             </h2>
@@ -297,6 +298,9 @@ export default function ShoppingHistory() {
                                 <p className="text-sm opacity-70 truncate">{houseName}</p>
                             ) : null}
                         </div>
+                        {detailStatus === "loaded" && detail && detail.id === Number(id) && (
+                            <ShoppingExport key={detail.id} list={detail} />
+                        )}
                         <Link
                             to="/shopping_history/all"
                             className="btn btn-sm btn-outline"

@@ -1,3 +1,5 @@
+import { FileUp } from "lucide-react";
+import ShoppingExport from "~/components/shopping_components/export/ShoppingExport";
 import { ErrorNotice } from "~/components/ErrorNotice";
 import { useActionError } from "~/components/action-errors";
 import { apiErrorMessage } from "~/api/errors";
@@ -309,9 +311,9 @@ export default function ShoppingHome() {
 
                 <div className="card bg-base-300 shadow-xl md:col-span-2">
                     <div className="card-body gap-4">
-                        <div className="flex items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                             <h2 className="card-title">Articles</h2>
-                            <div className="flex gap-2 flex-row">
+                            <div className="flex flex-wrap gap-2 ml-auto">
                                 <button
                                     type="button"
                                     className="btn btn-neutral btn-soft btn-sm"
@@ -352,16 +354,17 @@ export default function ShoppingHome() {
                             </div>
                         )}
                         <div className="divider mt-4"></div>
-                        <div className="flex justify-end gap-4">
+                        <div className="flex items-center justify-between gap-2">
                             <button
                                 type="button"
-                                className="btn btn-neutral btn-outline"
+                                className="btn btn-neutral btn-outline btn-sm min-h-10"
                                 onClick={() => {
                                     navigate("/shopping_import");
                                 }}
                             >
-                                Importer
+                                <FileUp size={16} />Importer
                             </button>
+                            {shoppingList && <ShoppingExport key={shoppingList.id} list={shoppingList} />}
                         </div>
                     </div>
                 </div>
