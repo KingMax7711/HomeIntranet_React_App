@@ -1,3 +1,5 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
+import { apiErrorMessage, FormError } from "~/api/errors";
 import FridgeExport from "~/components/fridge_components/FridgeExport";
 import { capitalizeAllWords } from "~/tools/formater";
 import { useLocation } from "react-router";
@@ -21,7 +23,6 @@ import { useAuthStore } from "~/stores/auth";
 import { createFridgeStore } from "~/stores/fridge";
 import type { StockExit, Purchase } from "~/types/fridges";
 import FridgeHistory from "~/components/fridge_components/FridgeHistory";
-import axios from "axios";
 import type { FridgeItemLite, FridgeRecap } from "~/types/fridges";
 import { apiClient } from "~/api/apiClient";
 import { useMemo, useEffect, useRef, useState } from "react";
@@ -191,23 +192,14 @@ function HouseInventory({ houseId }: { houseId: number | null }) {
     };
 
     const handleMoveFridgeProduct = async (item: FridgeItemLite, newFridgeId: number): Promise<void> => {
-        try {
-            await apiClient.post<unknown>(`/fridge_items/move/${item.id}`, null, {
-                params: {
-                    new_fridge_id: newFridgeId,
-                    version: item.version,
-                },
-            });
+        await apiClient.post<unknown>(`/fridge_items/move/${item.id}`, null, {
+            params: {
+                new_fridge_id: newFridgeId,
+                version: item.version,
+            },
+        });
 
-            await sync.refresh();
-            return;
-        } catch (error) {
-            const message = axios.isAxiosError(error)
-                ? (error.response?.data?.detail ?? error.message)
-                : "Une erreur est survenue pendant le déplacement.";
-            console.error("Failed to move fridge item", error);
-            throw new Error(String(message));
-        }
+        await sync.refresh();
     };
 
     const handleEditSubmit = async (values: {
@@ -217,7 +209,7 @@ function HouseInventory({ houseId }: { houseId: number | null }) {
         comment: string;
     }) => {
         if (!selectedEditContext) {
-            throw new Error("Aucun article sélectionné.");
+            throw new FormError("Aucun article sélectionné.");
         }
 
         const payload: Record<string, unknown> = {
@@ -232,31 +224,21 @@ function HouseInventory({ houseId }: { houseId: number | null }) {
         const trimmedExpiration = values.expirationDate.trim();
         if (trimmedExpiration.length > 0) {
             if (!isValidDateInput(trimmedExpiration)) {
-                throw new Error("La date de péremption doit être au format AAAA-MM-JJ.");
+                throw new FormError("La date de péremption doit être au format AAAA-MM-JJ.");
             }
 
             payload.expiration_date = trimmedExpiration;
         }
 
-        try {
-            const response = await apiClient.post<unknown>(
-                `/fridge_items/update/${selectedEditContext.item.id}`,
-                payload,
-            );
+        const response = await apiClient.post<unknown>(
+            `/fridge_items/update/${selectedEditContext.item.id}`,
+            payload,
+        );
 
-            const updatedItem = normalizeFridgeItem(response.data, selectedEditContext.item);
-            editResolverRef.current?.(updatedItem);
-            editResolverRef.current = null;
-            closeEditDialog();
-
-            return;
-        } catch (error) {
-            const message = axios.isAxiosError(error)
-                ? (error.response?.data?.detail ?? error.message)
-                : "Une erreur est survenue pendant la mise à jour.";
-            console.error("Failed to update fridge item", error);
-            throw new Error(String(message));
-        }
+        const updatedItem = normalizeFridgeItem(response.data, selectedEditContext.item);
+        editResolverRef.current?.(updatedItem);
+        editResolverRef.current = null;
+        closeEditDialog();
     };
 
     const onDeleteFridgeProduct = async (fridgeId: number, item: FridgeItemLite): Promise<boolean> => {
@@ -287,8 +269,8 @@ function HouseInventory({ houseId }: { houseId: number | null }) {
             deleteResolverRef.current?.(true);
             deleteResolverRef.current = null;
             closeDeleteDialog();
-        } catch {
-            setDeleteError("Suppression impossible. Vérifie que le lot n’a pas changé.");
+        } catch (error) {
+            setDeleteError(apiErrorMessage(error, "Suppression impossible. Vérifie que le lot n’a pas changé."));
             await sync.refresh();
         } finally {
             setDeleting(false);
@@ -340,8 +322,8 @@ function HouseInventory({ houseId }: { houseId: number | null }) {
                     items,
                 });
             await loadLists();
-        } catch {
-            setImportError("Liste modifiée ou indisponible. Actualise les suggestions.");
+        } catch (error) {
+            setImportError(apiErrorMessage(error, "Liste modifiée ou indisponible. Actualise les suggestions."));
         } finally {
             setProcessing(false);
         }
@@ -483,22 +465,12 @@ function HouseInventory({ houseId }: { houseId: number | null }) {
                     </button>
                 </div>
                 {(fridgeRecapsStatus === "recovering" || fridgeRecapsStatus === "error") && (
-                    <div role="status" className="alert alert-warning">
-                        {inventory
+                    <ErrorNotice polite message={inventory
                             ? "Connexion interrompue. Dernier stock connu affiché."
-                            : "Synchronisation indisponible."}
-                        <button className="btn btn-sm min-h-10" onClick={() => void sync.refresh()}>
-                            Réessayer
-                        </button>
-                    </div>
+                            : "Synchronisation indisponible."} onRetry={() => void sync.refresh()} />
                 )}
                 {importError && (
-                    <div role="alert" className="alert alert-warning">
-                        {importError}
-                        <button className="btn btn-sm min-h-10" onClick={() => void loadLists()}>
-                            Actualiser
-                        </button>
-                    </div>
+                    <ErrorNotice message={importError} retryLabel="Actualiser" onRetry={() => void loadLists()} />
                 )}
                 {next && fridgeRecaps.length > 0 && !hidden && (
                     <div className="relative flex flex-wrap gap-3 items-center p-4 sm:pr-14 bg-primary/5 border border-primary/15 rounded-box">
@@ -755,9 +727,7 @@ function HouseInventory({ houseId }: { houseId: number | null }) {
                     Le lot entier sera retiré du frigo. Cette action est définitive.
                 </p>
                 {deleteError && (
-                    <p role="alert" className="text-error text-sm">
-                        {deleteError}
-                    </p>
+                    <ErrorNotice message={deleteError} />
                 )}
                 <div aria-busy={deleting} className="mt-5 flex flex-wrap items-center justify-end gap-3">
                     <button

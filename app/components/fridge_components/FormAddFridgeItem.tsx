@@ -1,3 +1,5 @@
+import { ErrorNotice, FieldError } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
 import axios from "axios";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -91,7 +93,7 @@ export default function FormAddFridgeItem({ fridges, onCreated, onCloseRequested
                 setProducts(Array.isArray(response.data) ? response.data : []);
             } catch (error) {
                 if (axios.isAxiosError(error) && error.code === "ERR_CANCELED") return;
-                console.error("Failed to fetch fridge product catalog", error);
+                setSubmitError(apiErrorMessage(error, "Impossible de charger le catalogue."));
             }
         })();
 
@@ -228,12 +230,7 @@ export default function FormAddFridgeItem({ fridges, onCreated, onCloseRequested
             setProductMenuOpen(false);
             closeDialog();
         } catch (error) {
-            const detail = axios.isAxiosError(error) ? (error.response?.data as any)?.detail : undefined;
-            setSubmitError(
-                typeof detail === "string" && detail.trim()
-                    ? detail
-                    : "Impossible d'ajouter l'article au frigo.",
-            );
+            setSubmitError(apiErrorMessage(error, "Impossible d'ajouter l'article au frigo."));
         }
     });
 
@@ -356,7 +353,7 @@ export default function FormAddFridgeItem({ fridges, onCreated, onCloseRequested
                         ) : null}
                     </div>
                     {errors.productQuery ? (
-                        <span className="text-error text-sm mt-1">{String(errors.productQuery.message)}</span>
+                        <FieldError message={errors.productQuery.message} />
                     ) : null}
                 </div>
 
@@ -403,9 +400,7 @@ export default function FormAddFridgeItem({ fridges, onCreated, onCloseRequested
                     </p>
                 )}
                 {prefStatus === "error" && (
-                    <p role="alert" className="text-sm">
-                        Préférences indisponibles. Vérifie le frigo et le suivi.
-                    </p>
+                    <ErrorNotice message="Préférences indisponibles. Vérifie le frigo et le suivi." />
                 )}
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
@@ -434,7 +429,7 @@ export default function FormAddFridgeItem({ fridges, onCreated, onCloseRequested
                             ))}
                         </select>
                         {errors.fridgeId ? (
-                            <p className="text-sm text-error mt-1">{String(errors.fridgeId.message)}</p>
+                            <FieldError message={errors.fridgeId.message} />
                         ) : null}
                     </div>
 
@@ -505,7 +500,7 @@ export default function FormAddFridgeItem({ fridges, onCreated, onCloseRequested
                             </button>
                         )}
                         {errors.quantity ? (
-                            <p className="text-sm text-error mt-1">{String(errors.quantity.message)}</p>
+                            <FieldError message={errors.quantity.message} />
                         ) : null}
                     </div>
 
@@ -527,7 +522,7 @@ export default function FormAddFridgeItem({ fridges, onCreated, onCloseRequested
                             })}
                         />
                         {errors.expirationDate ? (
-                            <p className="text-sm text-error mt-1">{String(errors.expirationDate.message)}</p>
+                            <FieldError message={errors.expirationDate.message} />
                         ) : null}
                     </div>
 
@@ -557,9 +552,7 @@ export default function FormAddFridgeItem({ fridges, onCreated, onCloseRequested
                 la maison
             </label>
             {submitError ? (
-                <div className="alert alert-error">
-                    <span>{submitError}</span>
-                </div>
+                <ErrorNotice message={submitError} />
             ) : null}
 
             <div className="sticky bottom-0 bg-base-200 py-2 flex items-center justify-end gap-3">

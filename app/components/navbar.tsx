@@ -1,3 +1,4 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
 import NotificationBell from "./notification-bell";
 import {
     CircleUserRound,
@@ -203,9 +204,7 @@ export default function Navbar() {
                                         Aucune
                                     </span>
                                 ) : houseStatus === "error" ? (
-                                    <span className="text-sm text-error">
-                                        Indisponible
-                                    </span>
+                                    <ErrorNotice message="Indisponible" polite />
                                 ) : (
                                     <span className="text-sm opacity-50">—</span>
                                 )}

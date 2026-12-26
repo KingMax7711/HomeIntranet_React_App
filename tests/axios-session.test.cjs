@@ -67,6 +67,7 @@ test("Profil, frigo, courses et notifications partagent le renouvellement et con
     release([200, { access_token: "next" }]);
     await Promise.all(requests);
     assert.equal(calls.filter(c => c.url === "/auth/refresh").length, 1);
+    assert.ok(calls.filter(c => c.url === "/users/me" || c.url === "/auth/refresh").every(c => c.timeout === 10000));
     for (const url of paths) {
         const sent = calls.filter(c => c.url === url);
         assert.equal(sent.length, 2);
@@ -101,4 +102,71 @@ test("Un échec de renouvellement réseau ne journalise pas la configuration Axi
     assert.equal(state().token, "first");
     assert.equal(calls.length, 2);
     assert.ok(logs.flat().every(item => !axios.isAxiosError(item)));
+});
+
+test("Une erreur métier tardive reste silencieuse après un changement de maison", async () => {
+    let release;
+    const pending = new Promise(resolve => { release = resolve; });
+    const { api, state } = fixture(() => pending);
+    const request = api.get(paths[0]);
+    await tick();
+    state().setUser({ ...profile, house_id: 8 });
+    release([409, { detail: "Ancienne maison" }]);
+    await assert.rejects(request, axios.isCancel);
+});
+
+test("Une limitation ou une panne temporaire ne vaut pas une déconnexion", async () => {
+    for (const status of [429, 503]) {
+        let unavailable = true;
+        const { state, calls } = fixture(() => unavailable ? [status] : [200, profile]);
+        state()._setStatus("authenticated");
+        await assert.rejects(state().ensureSession());
+        assert.equal(state().status, "recovering");
+        assert.equal(state().token, "first");
+        assert.equal(state().error.code, "UNAVAILABLE");
+        unavailable = false;
+        await state().ensureSession();
+        assert.equal(state().status, "authenticated");
+        assert.equal(state().error, null);
+        assert.equal(calls.length, 2);
+    }
+});
+
+test("Une panne réseau ne remplace pas le profil et ne relance pas une écriture", async () => {
+    const { state, api, calls } = fixture(() => { throw new axios.AxiosError("offline", "ERR_NETWORK"); });
+    state()._setStatus("authenticated");
+    await assert.rejects(api.post("/shopping_list_items/create", { quantity: 1 }));
+    await assert.rejects(state().ensureSession());
+    assert.equal(state().status, "recovering");
+    assert.equal(state().user.id, profile.id);
+    assert.equal(state().token, "first");
+    assert.equal(state().error.code, "NETWORK");
+    assert.deepEqual(calls.map(c => c.method), ["post", "get"]);
+});
+
+test("Un profil encore refusé après renouvellement ferme la session et efface les données", async () => {
+    for (const status of [401, 403]) {
+        const { state, calls } = fixture(c => {
+            if (c.url === "/auth/refresh") return [200, { access_token: "next" }];
+            if (c.url === "/auth/logout") return [200];
+            return c.headers.get("Authorization") === "Bearer first" ? [401] : [status];
+        });
+        state()._setStatus("authenticated");
+        await assert.rejects(state().ensureSession());
+        await state().forceReconnect();
+        await tick();
+        assert.equal(state().status, "forced-logout");
+        assert.equal(state().user, null);
+        assert.equal(state().token, "");
+        assert.deepEqual(calls.map(c => c.url), ["/users/me", "/auth/refresh", "/users/me", "/auth/logout"]);
+    }
+});
+
+test("Un premier chargement interrompu ne donne pas accès à la maison", async () => {
+    const { state } = fixture(() => [503]);
+    state().setToken("new");
+    await assert.rejects(state().ensureSession());
+    assert.equal(state().status, "initializing");
+    assert.equal(state().user, null);
+    assert.equal(state().isAuthenticated(), false);
 });

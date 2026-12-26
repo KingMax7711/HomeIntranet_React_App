@@ -1,3 +1,5 @@
+import { useActionError } from "~/components/action-errors";
+import { apiErrorMessage } from "~/api/errors";
 import type { Route } from "./+types/shopping_in_progress";
 import { useShoppingListStore } from "../../../stores/shopping_list";
 import ShoppingListInProgressInfo from "~/components/shopping_components/shopping_inProgress_Components/ShoppingListInProgressInfo";
@@ -22,6 +24,7 @@ export function meta({}: Route.MetaArgs) {
 }
 
 export default function ShoppingInProgress() {
+    const reportError = useActionError();
     const shoppingList = useShoppingListStore((state) => state.view);
     const shoppingListRefresh = useShoppingListStore((state) => state.forceSync);
     const userId = useAuthStore((state) => state.user?.id);
@@ -153,10 +156,9 @@ export default function ShoppingInProgress() {
         (async () => {
             try {
                 await apiClient.delete(`/shopping_list_items/delete/${idToDelete}`);
-                shoppingListRefresh();
+                void shoppingListRefresh().catch(() => undefined);
             } catch (e) {
-                console.error("Failed to delete item", e);
-                alert("Une erreur est survenue lors de la suppression de l'article.");
+                reportError(apiErrorMessage(e, "Impossible de supprimer l’article."));
             }
         })();
     };
@@ -182,10 +184,9 @@ export default function ShoppingInProgress() {
                 await apiClient.post(
                     `/shopping_list_items/affect_to_user/${itemId}/${userId}`,
                 );
-                shoppingListRefresh();
+                void shoppingListRefresh().catch(() => undefined);
             } catch (e) {
-                console.error("Failed to assign item", e);
-                alert("Une erreur est survenue lors de l'affectation de l'article.");
+                reportError(apiErrorMessage(e, "Impossible d’attribuer cet article."));
             } finally {
                 markBusy(itemId, false);
             }
@@ -210,10 +211,9 @@ export default function ShoppingInProgress() {
                         params: { new_status: status },
                     },
                 );
-                shoppingListRefresh();
+                void shoppingListRefresh().catch(() => undefined);
             } catch (e) {
-                console.error("Failed to update item status", e);
-                alert("Une erreur est survenue lors de la mise à jour du statut.");
+                reportError(apiErrorMessage(e, "Impossible de modifier l’état de l’article."));
             } finally {
                 markBusy(itemId, false);
             }
@@ -227,10 +227,9 @@ export default function ShoppingInProgress() {
             setIsEndingShopping(true);
             try {
                 await apiClient.post(`/shopping_lists/close/${shoppingList.id}`);
-                shoppingListRefresh();
+                void shoppingListRefresh().catch(() => undefined);
             } catch (e) {
-                console.error("Failed to complete shopping list", e);
-                alert("Une erreur est survenue lors de la finalisation des courses.");
+                reportError(apiErrorMessage(e, "Impossible de terminer les courses."));
             } finally {
                 setIsEndingShopping(false);
             }

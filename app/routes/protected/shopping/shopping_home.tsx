@@ -1,3 +1,6 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
+import { useActionError } from "~/components/action-errors";
+import { apiErrorMessage } from "~/api/errors";
 import type { Route } from "./+types/shopping_home";
 import { useShoppingListStore } from "../../../stores/shopping_list";
 import ShoppingListInfo from "~/components/shopping_components/ShoppingListInfo";
@@ -23,11 +26,13 @@ export function meta({}: Route.MetaArgs) {
 }
 
 export default function ShoppingHome() {
+    const reportError = useActionError();
     const shoppingList = useShoppingListStore((state) => state.view);
     const shoppingListRefresh = useShoppingListStore((state) => state.forceSync);
     const navigate = useNavigate();
 
     const [lastList, setLastList] = useState<ShoppingListView | null>(null);
+    const [lastRetry, setLastRetry] = useState(0);
     const [lastListStatus, setLastListStatus] = useState<
         "idle" | "loading" | "loaded" | "none" | "error"
     >("idle");
@@ -114,10 +119,9 @@ export default function ShoppingHome() {
         (async () => {
             try {
                 await apiClient.delete(`/shopping_list_items/delete/${idToDelete}`);
-                shoppingListRefresh();
+                void shoppingListRefresh().catch(() => undefined);
             } catch (e) {
-                console.error("Failed to delete item", e);
-                alert("Une erreur est survenue lors de la suppression de l'article.");
+                reportError(apiErrorMessage(e, "Impossible de supprimer l’article."));
             }
         })();
     };
@@ -142,14 +146,14 @@ export default function ShoppingHome() {
             if (current.status === "in_progress") return;
             await apiClient.post(`/shopping_lists/set_in_progress/${id}`);
             // La redirection existante attend que le store confirme le statut.
-            await shoppingListRefresh();
+            await shoppingListRefresh().catch(() => undefined);
         } catch (error) {
             const code = axios.isAxiosError(error) ? error.response?.status : undefined;
             if (code === 409 || code === 400 || code === 404) {
                 setStartError("La liste a changé. Vérifie les courses en cours avant de réessayer.");
                 await shoppingListRefresh().catch(() => undefined);
             } else {
-                setStartError("Impossible de confirmer le démarrage. Vérifie ta connexion et réessaie.");
+                setStartError(apiErrorMessage(error, "Impossible de confirmer le démarrage. Vérifie les courses en cours."));
             }
         } finally {
             startLock.current = false;
@@ -159,7 +163,7 @@ export default function ShoppingHome() {
 
     const handleCreateFreshList = () => {
         if (!selectedMallId) {
-            window.alert("Veuillez sélectionner un magasin avant de créer une liste.");
+            reportError("Choisis un magasin pour créer une liste.");
             return;
         }
         (async () => {
@@ -172,21 +176,16 @@ export default function ShoppingHome() {
                 );
                 const newList = r.data;
                 setSelectedMallId(null);
-                shoppingListRefresh();
+                void shoppingListRefresh().catch(() => undefined);
             } catch (e) {
-                console.error("Failed to create shopping list", e);
-                alert(
-                    "Une erreur est survenue lors de la création de la liste de courses.",
-                );
+                reportError(apiErrorMessage(e, "Impossible de créer la liste de courses."));
             }
         })();
     };
 
     const handleCreateFromLast = () => {
         if (!selectedMallId) {
-            window.alert(
-                "Veuillez sélectionner un magasin avant de créer une liste à partir de la dernière.",
-            );
+            reportError("Choisis un magasin pour reprendre la dernière liste.");
             return;
         }
         (async () => {
@@ -199,12 +198,9 @@ export default function ShoppingHome() {
                 );
                 const newList = r.data;
                 setSelectedMallId(null);
-                shoppingListRefresh();
+                void shoppingListRefresh().catch(() => undefined);
             } catch (e) {
-                console.error("Failed to create shopping list from old", e);
-                alert(
-                    "Une erreur est survenue lors de la création de la liste de courses à partir de la dernière.",
-                );
+                reportError(apiErrorMessage(e, "Impossible de reprendre la dernière liste."));
             }
         })();
     };
@@ -237,7 +233,7 @@ export default function ShoppingHome() {
         })();
 
         return () => controller.abort();
-    }, []);
+    }, [lastRetry]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -276,7 +272,7 @@ export default function ShoppingHome() {
             <div className="card w-full h-full bg-base-300 shadow-xl">
                 <div className="card-body">
                     <h2 className="card-title">Dernière liste</h2>
-                    <p className="text-sm text-error">Indisponible</p>
+                    <ErrorNotice message="Impossible de charger la dernière liste." onRetry={() => setLastRetry(n => n + 1)} />
                 </div>
             </div>
         ) : (
@@ -289,7 +285,7 @@ export default function ShoppingHome() {
         <div className="py-4 md:max-w-3/4 xxl:max-w-2/3 mx-auto">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="flex flex-col gap-6 md:col-span-1">
-                    {startError && <p role="alert" className="alert alert-warning text-sm">{startError}</p>}
+                    {startError && <ErrorNotice message={startError} />}
                     <ShoppingListInfo
                         key={shoppingList?.id ?? "empty"}
                         starting={starting}

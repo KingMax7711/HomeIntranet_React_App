@@ -1,3 +1,4 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
 import { useLocation } from "react-router";
 import type { User } from "~/types/domain";
 import { apiClient } from "~/api/apiClient";
@@ -43,6 +44,7 @@ export default function HouseCard({
 }) {
     const location = useLocation();
     const [house, setHouse] = useState<HouseDetailed | null>(null);
+    const [retry, setRetry] = useState(0);
     const [houseStatus, setHouseStatus] = useState<
         "idle" | "loading" | "loaded" | "none" | "error"
     >("idle");
@@ -86,7 +88,7 @@ export default function HouseCard({
         })();
 
         return () => controller.abort();
-    }, [user?.id, user?.house_id]);
+    }, [user?.id, user?.house_id, retry]);
 
     if (!user) {
         return (
@@ -158,7 +160,7 @@ export default function HouseCard({
                         </button>
                     </div>
                     {houseCardError && (
-                        <p className="text-error text-sm mt-2">{houseCardError}</p>
+                        <ErrorNotice message={houseCardError} className="mt-2" />
                     )}
                 </div>
             </div>
@@ -166,6 +168,7 @@ export default function HouseCard({
     } else {
         return (
             <div className="card bg-base-200">
+                <ErrorNotice className="m-4" message={houseCardError} />
                 {houseStatus === "loading" && (
                     <div className="card-body p-4">
                         <p className="opacity-70 text-center">
@@ -175,9 +178,7 @@ export default function HouseCard({
                 )}
                 {houseStatus === "error" && (
                     <div className="card-body p-4">
-                        <p className="opacity-70 text-center">
-                            Erreur lors du chargement de votre maison.
-                        </p>
+                        <ErrorNotice message="Impossible de charger ta maison." onRetry={() => setRetry(n => n + 1)} />
                     </div>
                 )}
                 {houseStatus === "loaded" && house && (

@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import axios, { type AxiosError } from "axios";
+import axios from "axios";
 
 import { apiClient } from "../api/apiClient";
 import { setupApiInterceptors } from "../api/apiClient";
@@ -107,7 +107,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     setToken: (token) => {
         sessionEpoch++;
-        set({ token, user: null, _inFlight: null });
+        set({ token, user: null, status: "initializing", error: null, _inFlight: null });
     },
     setUser: (user) => set({ user }),
     isAuthenticated: () => get().status === "authenticated" && !!get().user,
@@ -141,7 +141,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
                 const r = await apiClient.post(
                     "/auth/refresh",
                     {},
-                    { skipAuth: true, skipAuthRefresh: true },
+                    { skipAuth: true, skipAuthRefresh: true, timeout: 10000 },
                 );
                 const access = (r.data as { access_token?: unknown } | undefined)
                     ?.access_token;
@@ -177,6 +177,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     _fetchMe: async (token: string) => {
         const r = await apiClient.get<AuthUser>("/users/me", {
+            timeout: 10000,
             headers: { Authorization: `Bearer ${token}` },
             skipAuthRefresh: true,
         });
@@ -191,7 +192,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         const promise = (async () => {
             const first = state.status === "initializing";
             log("info", first ? "Init session" : "Check session");
-            set({ error: null });
+            if (state.status !== "recovering") set({ error: null });
 
             let token = get().token;
             try {
@@ -221,7 +222,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
                 }
 
                 if (epoch !== sessionEpoch) throw new axios.CanceledError("Session modifiée");
-                set({ user: me });
+                set({ user: me, error: null });
                 get()._setStatus("authenticated");
                 get()._setEvent("session-ok");
                 if (!get()._heartbeatId) get().startHeartbeat();
@@ -232,18 +233,23 @@ export const useAuthStore = create<AuthState>((set, get) => ({
                 if (["forced-logout", "unauthenticated"].includes(get().status)) {
                     get()._setEvent("session-ended");
                 } else {
-                    const net = !axios.isAxiosError(e) || !e.response;
-                    if (net) {
-                        log("warn", "Erreur réseau -> recovering");
+                    const code = getHttpStatus(e);
+                    if (code === 401 || code === 403) {
+                        // Le profil a encore été refusé après le renouvellement du jeton.
+                        await get().endSession("FORCED");
+                    } else if (!code || code === 408 || code === 429 || code >= 500) {
+                        log("warn", "Vérification de session indisponible", code);
                         get()._setStatus(first ? "initializing" : "recovering");
-                        get()._setError("NETWORK", "API injoignable");
+                        if (!code) get()._setError("NETWORK", "API injoignable");
+                        else get()._setError("UNAVAILABLE", code === 429
+                            ? "Trop de demandes. Patiente un instant avant de réessayer."
+                            : "NestBoard est momentanément indisponible. Réessaie dans un instant.");
                         if (!first) {
                             if (!get()._heartbeatId) get().startHeartbeat();
                             else get()._adjustHeartbeat();
                         }
                     } else {
-                        const code = (e as AxiosError).response?.status;
-                        get()._setError(`HTTP_${code ?? "UNKNOWN"}`, "Echec session");
+                        get()._setError(`HTTP_${code ?? "UNKNOWN"}`, "Impossible de vérifier la session.");
                         get()._setStatus("unauthenticated");
                     }
                 }
@@ -307,8 +313,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     forceReconnect: () => {
         const { status, _inFlight } = get();
         if (_inFlight) return _inFlight;
-        if (!["initializing", "authenticated"].includes(status))
-            get()._setStatus("recovering");
+        if (status === "unauthenticated" || status === "forced-logout") return Promise.resolve();
         return get()
             .ensureSession()
             .catch(() => {});
@@ -330,10 +335,7 @@ setupApiInterceptors({
 
 export const initializeSessionFromToken = async (accessToken: string) => {
     const { setToken, ensureSession } = useAuthStore.getState();
+    if (!accessToken) throw new Error("Jeton absent");
     setToken(accessToken);
-    try {
-        await ensureSession();
-    } catch {
-        // ensureSession peut échouer (réseau); le status reflète l'état
-    }
+    await ensureSession();
 };

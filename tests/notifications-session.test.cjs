@@ -29,7 +29,7 @@ function setup() {
         },
     };
     new Function("exports", "require", outputText)(exports, name =>
-        name === "axios" ? { create: () => client } : require(name));
+        name === "axios" ? { create: () => client, CanceledError: require("axios").CanceledError } : require(name));
     exports.setupApiInterceptors({
         sessionKey: () => key,
         getAccessToken: () => token,
@@ -48,7 +48,7 @@ test("closing the notification panel during renewal does not log the user out", 
     const request = t.expired({ signal: controller.signal });
     controller.abort();
     t.release();
-    await assert.rejects(request);
+    await assert.rejects(request, require("axios").isCancel);
     assert.equal(t.calls.logout, 0);
     assert.equal(t.calls.sent, 0);
 });
@@ -73,7 +73,7 @@ test("requests awaiting renewal never replay after a session change", async () =
     const pending = t.expired();
     t.change();
     t.release();
-    await assert.rejects(pending);
+    await assert.rejects(pending, require("axios").isCancel);
     assert.equal(t.calls.sent, 0);
     assert.equal(t.calls.logout, 0);
 });

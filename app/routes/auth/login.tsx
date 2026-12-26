@@ -1,10 +1,11 @@
+import { ErrorNotice, FieldError } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
 import type { Route } from "./+types/login";
 import { useForm } from "react-hook-form";
 import clsx from "clsx";
 import { Link, useLocation, useNavigate } from "react-router";
 import { apiClient } from "../../api/apiClient";
 import { useState } from "react";
-import axios from "axios";
 import { initializeSessionFromToken } from "../../stores/auth";
 import { Eye, EyeOff } from "lucide-react";
 
@@ -23,7 +24,7 @@ type LoginFormValues = {
 export default function Login() {
     const navigate = useNavigate();
     const location = useLocation();
-    const unauthorized = useState(false);
+    const [errorMessage, setErrorMessage] = useState("");
     const [showPassword, setShowPassword] = useState(false);
     const {
         register,
@@ -38,6 +39,7 @@ export default function Login() {
     });
 
     const onSubmit = async (data: LoginFormValues) => {
+        setErrorMessage("");
         const params = new URLSearchParams();
         // FastAPI OAuth2PasswordRequestForm attend le champ "username" (même si c'est un email)
         params.append("username", data.email);
@@ -54,14 +56,8 @@ export default function Login() {
 
             const from = (location.state as { from?: string } | null)?.from;
             navigate(from || "/", { replace: true });
-
-            unauthorized[1](false);
         } catch (error) {
-            if (axios.isAxiosError(error) && error.response?.status === 401) {
-                unauthorized[1](true);
-            } else {
-                alert("Une erreur est survenue. Veuillez réessayer.");
-            }
+            setErrorMessage(apiErrorMessage(error, "Connexion impossible. Réessaie dans un instant."));
         }
     };
 
@@ -101,9 +97,7 @@ export default function Login() {
                         })}
                     />
                     <label className="label">
-                        <span id="email-error" className="label-text-alt text-error">
-                            {errors.email?.message ?? "\u00A0"}
-                        </span>
+                        <FieldError id="email-error" message={errors.email?.message} />
                     </label>
                 </div>
 
@@ -150,9 +144,7 @@ export default function Login() {
                         </button>
                     </div>
                     <label className="label">
-                        <span id="password-error" className="label-text-alt text-error">
-                            {errors.password?.message ?? "\u00A0"}
-                        </span>
+                        <FieldError id="password-error" message={errors.password?.message} />
                     </label>
                 </div>
 
@@ -163,10 +155,8 @@ export default function Login() {
                 >
                     {isSubmitting ? "Connexion…" : "Se connecter"}
                 </button>
-                {unauthorized[0] && (
-                    <p className="text-sm text-error text-center">
-                        Email ou mot de passe incorrect.
-                    </p>
+                {errorMessage && (
+                    <ErrorNotice message={errorMessage} />
                 )}
             </form>
 

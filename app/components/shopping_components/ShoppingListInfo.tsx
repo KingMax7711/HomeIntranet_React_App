@@ -1,3 +1,4 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ShoppingListView } from "~/stores/shopping_list";
 import type { MallBase } from "~/types/mall";
@@ -129,10 +130,7 @@ export default function ShoppingListInfo({
                 <div className="card-body gap-5">
                     <h2 className="card-title">Aucune liste de courses</h2>
                     {mallsStatus === "error" ? (
-                        <div role="alert" className="flex flex-wrap items-center justify-between gap-2">
-                            Impossible de charger les magasins.
-                            <button type="button" className="btn btn-sm" onClick={onRetryMalls}>Réessayer</button>
-                        </div>
+                        <ErrorNotice message="Impossible de charger les magasins." onRetry={onRetryMalls} />
                     ) : mallsStatus !== "loaded" ? (
                         <p role="status" className="text-sm opacity-70">Chargement des magasins…</p>
                     ) : mallsList.length === 0 ? (

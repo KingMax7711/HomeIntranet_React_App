@@ -1,9 +1,10 @@
+import { ErrorNotice, FieldError } from "~/components/ErrorNotice";
+import { apiErrorMessage, apiFieldErrors } from "~/api/errors";
 import type { Route } from "./+types/register";
 import { useForm } from "react-hook-form";
 import clsx from "clsx";
 import { Link, useNavigate } from "react-router";
 import { useState } from "react";
-import axios from "axios";
 import { apiClient } from "../../api/apiClient";
 import { Eye, EyeOff } from "lucide-react";
 
@@ -31,6 +32,7 @@ export default function Register() {
     const {
         register,
         handleSubmit,
+        setError,
         setValue,
         getValues,
         formState: { errors, isSubmitting },
@@ -47,6 +49,7 @@ export default function Register() {
     });
 
     const onSubmit = async (data: RegisterFormValues) => {
+        setErrorMessage(null);
         try {
             const response = await apiClient.post("/auth/register", data, {
                 skipAuth: true,
@@ -57,43 +60,12 @@ export default function Register() {
                 // Rediriger vers la page de connexion ou une autre page appropriée
                 navigate("/login");
             } else {
-                const error_api_message =
-                    response.data?.detail ||
-                    "Une erreur est survenue lors de l'inscription.";
-                setErrorMessage(error_api_message);
+                setErrorMessage("Inscription non confirmée. Essaie de te connecter.");
             }
         } catch (error) {
-            if (axios.isAxiosError(error)) {
-                const status = error.response?.status;
-                const data = error.response?.data as any;
-
-                const detail = data?.detail;
-                if (typeof detail === "string" && detail.trim().length > 0) {
-                    setErrorMessage(detail);
-                    return;
-                }
-
-                // FastAPI 422 typique: detail: [{ loc: [...], msg: "...", type: "..." }, ...]
-                if (Array.isArray(detail)) {
-                    const msg = detail
-                        .map((d) => (typeof d?.msg === "string" ? d.msg : null))
-                        .filter(Boolean)
-                        .join(" ");
-                    if (msg) {
-                        setErrorMessage(msg);
-                        return;
-                    }
-                }
-
-                setErrorMessage(
-                    status
-                        ? `Requête refusée (HTTP ${status}).`
-                        : "Erreur réseau ou serveur.",
-                );
-                return;
-            }
-
-            setErrorMessage("Erreur réseau ou serveur.");
+            const fields = apiFieldErrors(error, ["first_name", "last_name", "email", "password"] as const);
+            for (const [field, message] of fields) setError(field, { type: "server", message });
+            if (!fields.size) setErrorMessage(apiErrorMessage(error, "Impossible de créer ton compte."));
         }
     };
 
@@ -134,12 +106,7 @@ export default function Register() {
                             })}
                         />
                         <label className="label">
-                            <span
-                                id="first-name-error"
-                                className="label-text-alt text-error"
-                            >
-                                {errors.first_name?.message ?? "\u00A0"}
-                            </span>
+                            <FieldError id="first-name-error" message={errors.first_name?.message} />
                         </label>
                     </div>
 
@@ -167,12 +134,7 @@ export default function Register() {
                             })}
                         />
                         <label className="label">
-                            <span
-                                id="last-name-error"
-                                className="label-text-alt text-error"
-                            >
-                                {errors.last_name?.message ?? "\u00A0"}
-                            </span>
+                            <FieldError id="last-name-error" message={errors.last_name?.message} />
                         </label>
                     </div>
                 </div>
@@ -201,9 +163,7 @@ export default function Register() {
                         })}
                     />
                     <label className="label">
-                        <span id="email-error" className="label-text-alt text-error">
-                            {errors.email?.message ?? "\u00A0"}
-                        </span>
+                        <FieldError id="email-error" message={errors.email?.message} />
                     </label>
                 </div>
 
@@ -250,9 +210,7 @@ export default function Register() {
                         </button>
                     </div>
                     <label className="label">
-                        <span id="password-error" className="label-text-alt text-error">
-                            {errors.password?.message ?? "\u00A0"}
-                        </span>
+                        <FieldError id="password-error" message={errors.password?.message} />
                     </label>
                 </div>
 
@@ -260,7 +218,7 @@ export default function Register() {
                 <input type="hidden" {...register("accepted_privacy")} />
 
                 <div className="form-control">
-                    <label className="label cursor-pointer justify-start gap-3">
+                    <label className="label w-full whitespace-normal cursor-pointer justify-start gap-3">
                         <input
                             type="checkbox"
                             className={clsx(
@@ -275,7 +233,7 @@ export default function Register() {
                                     const acceptedPrivacy = getValues("accepted_privacy");
                                     return (
                                         (acceptedCgu && acceptedPrivacy) ||
-                                        "Bah alors ? Faut accepter les CGU et la politique de confidentialité !"
+                                        "Accepte les CGU et la politique de confidentialité pour continuer."
                                     );
                                 },
                                 onChange: (e) => {
@@ -290,12 +248,7 @@ export default function Register() {
                         </span>
                     </label>
                     <label className="label">
-                        <span
-                            id="accept-all-error"
-                            className="label-text-alt text-error text-sm italic"
-                        >
-                            {errors.accepted_cgu?.message ?? "\u00A0"}
-                        </span>
+                        <FieldError id="accept-all-error" message={errors.accepted_cgu?.message} />
                     </label>
                 </div>
 
@@ -307,7 +260,7 @@ export default function Register() {
                     {isSubmitting ? "Création…" : "Créer mon compte"}
                 </button>
                 {errorMessage && (
-                    <p className="text-sm text-error text-center">{errorMessage}</p>
+                    <ErrorNotice message={errorMessage} />
                 )}
             </form>
 

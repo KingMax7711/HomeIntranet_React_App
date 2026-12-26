@@ -1,3 +1,5 @@
+import { ErrorNotice, FieldError } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import type { FridgeItemLite } from "~/types/fridges";
@@ -76,11 +78,7 @@ export default function FormEditFridgeItem({ item, onSubmit }: Props) {
             });
             closeDialog();
         } catch (error) {
-            const message =
-                error instanceof Error && error.message.trim()
-                    ? error.message
-                    : "Impossible de modifier l'article du frigo.";
-            setSubmitError(message);
+            setSubmitError(apiErrorMessage(error, "Impossible de modifier l’article du frigo."));
         }
     });
 
@@ -161,7 +159,7 @@ export default function FormEditFridgeItem({ item, onSubmit }: Props) {
                             </div>
                         </div>
                         {errors.quantity ? (
-                            <p className="text-sm text-error mt-1">{String(errors.quantity.message)}</p>
+                            <FieldError message={errors.quantity.message} />
                         ) : null}
                     </div>
 
@@ -183,7 +181,7 @@ export default function FormEditFridgeItem({ item, onSubmit }: Props) {
                             })}
                         />
                         {errors.expirationDate ? (
-                            <p className="text-sm text-error mt-1">{String(errors.expirationDate.message)}</p>
+                            <FieldError message={errors.expirationDate.message} />
                         ) : null}
                     </div>
 
@@ -201,16 +199,14 @@ export default function FormEditFridgeItem({ item, onSubmit }: Props) {
                             })}
                         />
                         {errors.comment ? (
-                            <p className="text-sm text-error mt-1">{String(errors.comment.message)}</p>
+                            <FieldError message={errors.comment.message} />
                         ) : null}
                     </div>
                 </div>
             </div>
 
             {submitError ? (
-                <div className="alert alert-error alert-soft">
-                    <span>{submitError}</span>
-                </div>
+                <ErrorNotice message={submitError} />
             ) : null}
 
             <div className="sticky bottom-0 py-2 bg-base-200 flex flex-wrap items-center justify-end gap-2">

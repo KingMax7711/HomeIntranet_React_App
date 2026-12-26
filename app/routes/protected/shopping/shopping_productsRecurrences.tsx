@@ -1,3 +1,6 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
+import { useActionError } from "~/components/action-errors";
+import { apiErrorMessage } from "~/api/errors";
 import { searchCatalog } from "~/tools/catalogSearch";
 import type { Route } from "./+types/shopping_productsRecurrences";
 import type {
@@ -20,6 +23,7 @@ export function meta({}: Route.MetaArgs) {
 }
 
 export default function ShoppingProductsRecurrences() {
+    const reportError = useActionError();
     const [recurrences, setRecurrences] = useState<ShoppingRecurrenceDetailled[]>([]);
     const [products, setProducts] = useState<RecurrenceProductOption[]>([]);
     const [status, setStatus] = useState<"idle" | "loading" | "loaded" | "error">("idle");
@@ -78,7 +82,6 @@ export default function ShoppingProductsRecurrences() {
                 setStatus("loaded");
             } catch (e) {
                 if (axios.isAxiosError(e) && e.code === "ERR_CANCELED") return;
-                console.error("Failed to fetch shopping recurrences:", e);
                 setRecurrences([]);
                 setProducts([]);
                 setStatus("error");
@@ -117,14 +120,7 @@ export default function ShoppingProductsRecurrences() {
                 await apiClient.delete(`/product_recurrences/delete/${id}`);
                 setRefreshIndex((value) => value + 1);
             } catch (e) {
-                const detail = axios.isAxiosError(e)
-                    ? (e.response?.data as any)?.detail
-                    : undefined;
-                alert(
-                    typeof detail === "string" && detail.trim()
-                        ? detail
-                        : "Une erreur est survenue lors de la suppression de la récurrence.",
-                );
+                reportError(apiErrorMessage(e, "Impossible de supprimer la récurrence."));
             } finally {
                 setDeletingById((prev) => ({ ...prev, [id]: false }));
             }
@@ -175,7 +171,7 @@ export default function ShoppingProductsRecurrences() {
                             Chargement…
                         </p>
                     ) : status === "error" ? (
-                        <p className="text-sm text-error">Indisponible</p>
+                        <ErrorNotice message="Impossible de charger les récurrences." onRetry={() => setRefreshIndex(n => n + 1)} />
                     ) : filteredRecurrences.length === 0 ? (
                         <p className="text-sm opacity-70 text-center">
                             {searchQuery.trim()

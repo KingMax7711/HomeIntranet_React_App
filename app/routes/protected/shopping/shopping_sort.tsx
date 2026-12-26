@@ -1,3 +1,5 @@
+import { useActionError } from "~/components/action-errors";
+import { apiErrorMessage } from "~/api/errors";
 import type { Route } from "./+types/shopping_sort";
 import { useMemo, useEffect, useState } from "react";
 import type { CSSProperties } from "react";
@@ -113,6 +115,7 @@ function SortableItemRow({ id, item, liveIndex }: SortableItemProps) {
 }
 
 export default function ShoppingSort() {
+    const reportError = useActionError();
     const shoppingList = useShoppingListStore((state) => state.view);
     const shoppingListRefresh = useShoppingListStore((state) => state.forceSync);
     const navigate = useNavigate();
@@ -272,7 +275,7 @@ export default function ShoppingSort() {
                 `/shopping_lists/sort_items/${shoppingList.id}`,
                 orderedItems.map((it) => it.id),
             );
-            await shoppingListRefresh();
+            await shoppingListRefresh().catch(() => undefined);
             setSaveStatus("saved");
             navigate("/shopping_home");
         } catch (e) {
@@ -280,9 +283,8 @@ export default function ShoppingSort() {
                 setSaveStatus("idle");
                 return;
             }
-            console.error("Failed to sort items", e);
             setSaveStatus("error");
-            alert("Une erreur est survenue lors de l'enregistrement du tri.");
+            reportError(apiErrorMessage(e, "Impossible d’enregistrer le tri."));
         }
     };
 

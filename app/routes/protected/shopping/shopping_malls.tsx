@@ -1,3 +1,6 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
+import { useActionError } from "~/components/action-errors";
+import { apiErrorMessage } from "~/api/errors";
 import { searchCatalog } from "~/tools/catalogSearch";
 import axios from "axios";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -16,6 +19,7 @@ export function meta() {
 }
 
 export default function ShoppingMalls() {
+    const reportError = useActionError();
     const [malls, setMalls] = useState<MallBase[]>([]);
     const [status, setStatus] = useState<"idle" | "loading" | "loaded" | "error">("idle");
 
@@ -62,17 +66,14 @@ export default function ShoppingMalls() {
                 await apiClient.delete(`/malls/delete/${id}`);
                 setRefreshIndex((v) => v + 1);
             } catch (e) {
-                const detail = axios.isAxiosError(e)
-                    ? (e.response?.data as any)?.detail
-                    : undefined;
                 const statusCode = axios.isAxiosError(e) ? e.response?.status : undefined;
 
                 const fallback =
                     statusCode === 409 || statusCode === 400
                         ? "Impossible de supprimer ce magasin car il est utilisé."
-                        : "Une erreur est survenue lors de la suppression du magasin.";
+                        : "Impossible de supprimer ce magasin.";
 
-                alert(typeof detail === "string" && detail.trim() ? detail : fallback);
+                reportError(apiErrorMessage(e, fallback));
             }
         })();
     };
@@ -91,7 +92,6 @@ export default function ShoppingMalls() {
                 setStatus("loaded");
             } catch (e) {
                 if (axios.isAxiosError(e) && e.code === "ERR_CANCELED") return;
-                console.error("Failed to fetch malls", e);
                 setMalls([]);
                 setStatus("error");
             }
@@ -160,7 +160,7 @@ export default function ShoppingMalls() {
                             Chargement…
                         </p>
                     ) : status === "error" ? (
-                        <p className="text-sm text-error">Indisponible</p>
+                        <ErrorNotice message="Impossible de charger les magasins." onRetry={() => setRefreshIndex(n => n + 1)} />
                     ) : filteredMalls.length === 0 ? (
                         <p className="text-sm opacity-70 text-center">
                             {searchQuery.trim()

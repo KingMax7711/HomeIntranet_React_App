@@ -1,3 +1,5 @@
+import { ErrorNotice, FieldError } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
 import { foldText as normalize, searchProducts } from "~/tools/catalogSearch";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -96,13 +98,8 @@ export default function FormAjoutRecurrence({
             setSelectedProduct(null);
             setProductMenuOpen(false);
             closeDialog();
-        } catch (e: any) {
-            const detail = e?.response?.data?.detail;
-            setSubmitError(
-                typeof detail === "string" && detail.trim()
-                    ? detail
-                    : "Impossible d’ajouter la récurrence.",
-            );
+        } catch (e) {
+            setSubmitError(apiErrorMessage(e, "Impossible d’ajouter la récurrence."));
         }
     });
 
@@ -231,9 +228,7 @@ export default function FormAjoutRecurrence({
                             ) : null}
                         </div>
                         {errors.productQuery ? (
-                            <span className="text-error text-sm mt-1">
-                                {String(errors.productQuery.message)}
-                            </span>
+                            <FieldError message={errors.productQuery.message} />
                         ) : null}
                     </div>
 
@@ -264,9 +259,7 @@ export default function FormAjoutRecurrence({
                 </section>
 
                 {submitError ? (
-                    <div className="alert alert-error">
-                        <span>{submitError}</span>
-                    </div>
+                    <ErrorNotice message={submitError} />
                 ) : null}
 
                 <div className="flex items-center justify-end gap-3">

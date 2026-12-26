@@ -1,3 +1,5 @@
+import { ErrorNotice, FieldError } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
 import { apiClient } from "~/api/apiClient";
 import axios from "axios";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -93,7 +95,7 @@ export default function FormAjoutArticle() {
                 );
             } catch (e) {
                 if (axios.isAxiosError(e) && e.code === "ERR_CANCELED") return;
-                console.error("Error fetching products/categories", e);
+                setSubmitError(apiErrorMessage(e, "Impossible de charger le catalogue."));
             }
         })();
 
@@ -214,14 +216,7 @@ export default function FormAjoutArticle() {
             setCategoryMenuOpen(false);
             closeDialog();
         } catch (e) {
-            const detail = axios.isAxiosError(e)
-                ? (e.response?.data as any)?.detail
-                : undefined;
-            setSubmitError(
-                typeof detail === "string" && detail.trim()
-                    ? detail
-                    : "Impossible d’ajouter l’article.",
-            );
+            setSubmitError(apiErrorMessage(e, "Impossible d’ajouter l’article."));
         }
     });
 
@@ -356,9 +351,7 @@ export default function FormAjoutArticle() {
                             ) : null}
                         </div>
                         {errors.productQuery ? (
-                            <span className="text-error text-sm mt-1">
-                                {String(errors.productQuery.message)}
-                            </span>
+                            <FieldError message={errors.productQuery.message} />
                         ) : null}
                     </div>
 
@@ -532,9 +525,7 @@ export default function FormAjoutArticle() {
                                         />
                                     </div>
                                     {errors.defaultPrice ? (
-                                        <p className="text-sm text-error mt-1">
-                                            {String(errors.defaultPrice.message)}
-                                        </p>
+                                        <FieldError message={errors.defaultPrice.message} />
                                     ) : null}
                                 </div>
 
@@ -610,9 +601,7 @@ export default function FormAjoutArticle() {
                                 </div>
                             </div>
                             {errors.quantity ? (
-                                <p className="text-sm text-error mt-1">
-                                    {String(errors.quantity.message)}
-                                </p>
+                                <FieldError message={errors.quantity.message} />
                             ) : null}
                         </div>
 
@@ -631,9 +620,7 @@ export default function FormAjoutArticle() {
                                 placeholder="Ajouter un commentaire..."
                             />
                             {errors.articleComment ? (
-                                <p className="text-sm text-error mt-1">
-                                    {String(errors.articleComment.message)}
-                                </p>
+                                <FieldError message={errors.articleComment.message} />
                             ) : null}
                         </div>
                         <div className="form-control mt-3">
@@ -662,9 +649,7 @@ export default function FormAjoutArticle() {
                 </section>
 
                 {submitError ? (
-                    <div className="alert alert-error">
-                        <span>{submitError}</span>
-                    </div>
+                    <ErrorNotice message={submitError} />
                 ) : null}
 
                 <div className="flex items-center justify-end gap-3">

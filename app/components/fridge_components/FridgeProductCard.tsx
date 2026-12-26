@@ -1,3 +1,5 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
 import type { FridgeItemLite, FridgeRecap } from "~/types/fridges";
 import { formatDate } from "~/tools/formater";
 import { useState } from "react";
@@ -87,19 +89,15 @@ export default function FridgeProductCard({
                         setSaving(true);
                         try {
                             await onMove(item, selected.fridge_id);
-                        } catch {
-                            setMoveError(
-                                "Déplacement impossible. Vérifie le lot et le frigo de destination.",
-                            );
+                        } catch (error) {
+                            setMoveError(apiErrorMessage(error, "Déplacement impossible. Vérifie le lot et le frigo de destination."));
                         } finally {
                             setSaving(false);
                         }
                     }}
                 >
                     {moveError && (
-                        <p role="alert" className="text-sm text-error">
-                            {moveError}
-                        </p>
+                        <ErrorNotice message={moveError} />
                     )}
                     <label className="block text-sm font-medium">
                         Frigo de destination

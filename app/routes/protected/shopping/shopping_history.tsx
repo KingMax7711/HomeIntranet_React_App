@@ -1,3 +1,6 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
+import { useActionError } from "~/components/action-errors";
+import { apiErrorMessage } from "~/api/errors";
 import type { Route } from "./+types/shopping_history";
 import type {
     ShoppingListRecap,
@@ -53,8 +56,10 @@ const statusBadgeClass = (status: ShoppingListRecapDetailed["status"]) => {
 };
 
 export default function ShoppingHistory() {
+    const reportError = useActionError();
     const { id } = useParams();
     const shoppingList = useShoppingListStore((s) => s.view);
+    const [retry, setRetry] = useState(0);
     const [recaps, setRecaps] = useState<ShoppingListRecap[]>([]);
     const [recapStatus, setRecapStatus] = useState<
         "idle" | "loading" | "loaded" | "error"
@@ -91,7 +96,7 @@ export default function ShoppingHistory() {
         })();
 
         return () => controller.abort();
-    }, [id]);
+    }, [id, retry]);
 
     useEffect(() => {
         if (!id || id === "all") return;
@@ -129,7 +134,7 @@ export default function ShoppingHistory() {
         })();
 
         return () => controller.abort();
-    }, [id]);
+    }, [id, retry]);
 
     const historyId = Number(id);
     const houseName = detail?.house_name?.trim()
@@ -173,9 +178,7 @@ export default function ShoppingHistory() {
                 <div className="card bg-base-300 shadow-xl">
                     <div className="card-body gap-4">
                         <h2 className="card-title">Historique des courses</h2>
-                        <p className="text-sm text-error">
-                            Il semblerait que l'identifiant fourni ne soit pas valide.
-                        </p>
+                        <ErrorNotice message="Cet identifiant de liste est invalide." />
                     </div>
                 </div>
             </div>
@@ -210,9 +213,7 @@ export default function ShoppingHistory() {
                                 Chargement…
                             </p>
                         ) : recapStatus === "error" ? (
-                            <p className="text-sm text-error">
-                                Impossible de charger l'historique pour le moment.
-                            </p>
+                            <ErrorNotice message="Impossible de charger l'historique." onRetry={() => setRetry(n => n + 1)} />
                         ) : recaps.length === 0 ? (
                             <p className="text-sm opacity-70">
                                 Aucune liste de courses terminée à afficher.
@@ -240,13 +241,13 @@ export default function ShoppingHistory() {
     const handleAddToList = (item: ShoppingListItemDetailed) => {
         const listId = shoppingList?.id;
         if (!listId) {
-            alert("Aucune liste de courses active.");
+            reportError("Aucune liste de courses active.");
             return;
         }
 
         const productId = item.product?.id;
         if (!productId) {
-            alert("Impossible d'ajouter cet article : produit manquant.");
+            reportError("Impossible d'ajouter cet article : produit manquant.");
             return;
         }
 
@@ -277,15 +278,7 @@ export default function ShoppingHistory() {
                 await apiClient.post(endpointRegisterArticle, payload);
                 setAddToListById((prev) => ({ ...prev, [item.id]: "added" }));
             } catch (e) {
-                const detail = axios.isAxiosError(e)
-                    ? (e.response?.data as any)?.detail
-                    : undefined;
-
-                alert(
-                    typeof detail === "string" && detail.trim()
-                        ? detail
-                        : "Impossible d’ajouter l’article à la liste.",
-                );
+                reportError(apiErrorMessage(e, "Impossible d’ajouter l’article à la liste."));
                 setAddToListById((prev) => ({ ...prev, [item.id]: "idle" }));
             }
         })();
@@ -322,9 +315,7 @@ export default function ShoppingHistory() {
                             Cette liste de courses n'existe pas ou n'est plus disponible.
                         </p>
                     ) : detailStatus === "error" ? (
-                        <p className="text-sm text-error">
-                            Impossible de charger le détail de cette liste pour le moment.
-                        </p>
+                        <ErrorNotice message="Impossible de charger le détail de cette liste." onRetry={() => setRetry(n => n + 1)} />
                     ) : !detail ? (
                         <p className="text-sm opacity-70">Aucune donnée disponible.</p>
                     ) : (

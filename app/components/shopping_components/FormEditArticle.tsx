@@ -1,4 +1,5 @@
-import axios from "axios";
+import { ErrorNotice, FieldError } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { apiClient } from "~/api/apiClient";
@@ -93,17 +94,11 @@ export default function FormEditArticle({ item }: Props) {
 
         try {
             await apiClient.post(endpointCustomUpdate(item.id), payload);
-            await forceSync();
+            // La modification a réussi. Le bandeau de synchronisation gère une relecture impossible.
+            await forceSync().catch(() => undefined);
             closeDialog();
         } catch (e) {
-            const detail = axios.isAxiosError(e)
-                ? (e.response?.data as any)?.detail
-                : undefined;
-            setSubmitError(
-                typeof detail === "string" && detail.trim()
-                    ? detail
-                    : "Impossible de mettre à jour l’article.",
-            );
+            setSubmitError(apiErrorMessage(e, "Impossible de mettre à jour l’article."));
         }
     });
 
@@ -175,9 +170,7 @@ export default function FormEditArticle({ item }: Props) {
                             </div>
                         </div>
                         {errors.quantity ? (
-                            <p className="text-sm text-error mt-1">
-                                {String(errors.quantity.message)}
-                            </p>
+                            <FieldError message={errors.quantity.message} />
                         ) : null}
                     </div>
 
@@ -217,9 +210,7 @@ export default function FormEditArticle({ item }: Props) {
                             </div>
                         </div>
                         {errors.price ? (
-                            <p className="text-sm text-error mt-1">
-                                {String(errors.price.message)}
-                            </p>
+                            <FieldError message={errors.price.message} />
                         ) : null}
                     </div>
                     <div className="form-control mt-3 md:col-span-2">
@@ -237,9 +228,7 @@ export default function FormEditArticle({ item }: Props) {
                             placeholder="Ajouter un commentaire..."
                         />
                         {errors.articleComment ? (
-                            <p className="text-sm text-error mt-1">
-                                {String(errors.articleComment.message)}
-                            </p>
+                            <FieldError message={errors.articleComment.message} />
                         ) : null}
                     </div>
                     <div className="form-control mt-3">
@@ -266,9 +255,7 @@ export default function FormEditArticle({ item }: Props) {
             </div>
 
             {submitError ? (
-                <div className="alert alert-error">
-                    <span>{submitError}</span>
-                </div>
+                <ErrorNotice message={submitError} />
             ) : null}
 
             <div className="flex items-center justify-end gap-3">

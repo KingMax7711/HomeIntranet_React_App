@@ -1,3 +1,5 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
 import { capitalizeAllWords } from "~/tools/formater";
 import FridgeDialog from "./FridgeDialog";
 import type { StockExit } from "~/types/fridges";
@@ -51,6 +53,8 @@ export default function FridgeHistory({ last, dismiss, onRefresh }: Props) {
     const [loading, setLoading] = useState(false);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState("");
+    const [restockError, setRestockError] = useState("");
+    const [undoError, setUndoError] = useState("");
     const [undoMessage, setUndoMessage] = useState("");
     const [error, setError] = useState("");
     const [packs, setPacks] = useState("1");
@@ -64,6 +68,7 @@ export default function FridgeHistory({ last, dismiss, onRefresh }: Props) {
     }
 
     useEffect(() => {
+        setRestockError("");
         if (!last) return;
         setMessage("");
         setPacks("1");
@@ -78,8 +83,8 @@ export default function FridgeHistory({ last, dismiss, onRefresh }: Props) {
             if (request === serial.current) {
                 setPage((old) => (before ? { ...data, items: [...old.items, ...data.items] } : data));
             }
-        } catch {
-            if (request === serial.current) setError("Impossible de charger l’historique.");
+        } catch (e) {
+            if (request === serial.current) setError(apiErrorMessage(e, "Impossible de charger l’historique."));
         } finally {
             if (request === serial.current) setLoading(false);
         }
@@ -87,6 +92,7 @@ export default function FridgeHistory({ last, dismiss, onRefresh }: Props) {
 
     async function restock() {
         if (!last || !offer || busy) return;
+        setRestockError("");
         setBusy(true);
         try {
             const { data } = await apiClient.post<{ added: boolean }>("/fridge_items/restock", {
@@ -102,10 +108,7 @@ export default function FridgeHistory({ last, dismiss, onRefresh }: Props) {
                 .ensureSync()
                 .catch(() => undefined);
         } catch (e) {
-            const detail = axios.isAxiosError(e) ? e.response?.data?.detail : null;
-            setMessage(
-                typeof detail === "string" ? detail : "Ajout non confirmé. Vérifie la liste de courses.",
-            );
+            setRestockError(apiErrorMessage(e, "Ajout non confirmé. Vérifie la liste de courses."));
         } finally {
             setBusy(false);
         }
@@ -114,14 +117,16 @@ export default function FridgeHistory({ last, dismiss, onRefresh }: Props) {
     async function undo(id: number) {
         if (busy) return;
         setBusy(true);
+        let failed = false;
         let feedback = "Sortie annulée." + (handled === id ? " La liste de courses reste inchangée." : "");
         try {
             await apiClient.post(`/fridge_movements/undo/${id}`);
         } catch (e) {
+            failed = true;
             feedback =
                 axios.isAxiosError(e) && [404, 409].includes(e.response?.status ?? 0)
                     ? "Annulation impossible. Le lot a changé ou a déjà été rétabli."
-                    : "Annulation non confirmée. Vérifie l’historique.";
+                    : apiErrorMessage(e, "Annulation non confirmée. Vérifie l’historique.");
         }
         try {
             await onRefresh();
@@ -130,7 +135,8 @@ export default function FridgeHistory({ last, dismiss, onRefresh }: Props) {
         }
         if (id === last?.id) dismiss(null);
         if (dialog.current?.open) await load();
-        setUndoMessage(feedback);
+        setUndoMessage(failed ? "" : feedback);
+        setUndoError(failed ? feedback : "");
         setBusy(false);
     }
 
@@ -141,6 +147,7 @@ export default function FridgeHistory({ last, dismiss, onRefresh }: Props) {
                 className="btn btn-sm btn-secondary"
                 onClick={() => {
                     setUndoMessage("");
+                    setUndoError("");
                     setPage({ items: [], before: null });
                     dialog.current?.showModal();
                     void load();
@@ -169,6 +176,7 @@ export default function FridgeHistory({ last, dismiss, onRefresh }: Props) {
                     >
                         <X size={18} />
                     </button>
+                    <ErrorNotice className="w-full" message={restockError} />
                     {offer && (
                         <form
                             className="w-full rounded-xl bg-primary/5 p-3 space-y-3"
@@ -255,18 +263,14 @@ export default function FridgeHistory({ last, dismiss, onRefresh }: Props) {
 
             <FridgeDialog dialog={dialog} title="Historique du frigo" onClose={() => setUndoMessage("")}>
                 <div className="space-y-3">
+                    <ErrorNotice message={undoError} />
                     {undoMessage && (
                         <p role="status" className="text-sm">
                             {undoMessage}
                         </p>
                     )}
                     {error && (
-                        <p role="alert">
-                            {error}{" "}
-                            <button type="button" className="btn btn-sm" onClick={() => void load()}>
-                                Réessayer
-                            </button>
-                        </p>
+                        <ErrorNotice message={error} onRetry={() => void load()} />
                     )}
                     {!loading && !error && !page.items.length && (
                         <p className="p-5">Les prochaines entrées et sorties de stock apparaîtront ici.</p>
