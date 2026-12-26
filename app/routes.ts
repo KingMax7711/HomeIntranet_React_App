@@ -4,6 +4,7 @@ export default [
     layout("routes/protected/layout.tsx", [
         index("routes/protected/home.tsx"),
         route("notifications", "routes/protected/notifications.tsx"),
+        route("whats_new", "routes/protected/whats_new.tsx"),
         route("settings", "routes/protected/settings.tsx"),
         layout("routes/protected/shopping/layout.tsx", [
             route("shopping_home", "routes/protected/shopping/shopping_home.tsx"),

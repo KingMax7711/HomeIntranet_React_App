@@ -36,7 +36,7 @@ export function useNotifications<T>(
 function NotificationToast() {
     const id = useNotifications(s => s.toastId);
     const actions = useNotificationActions();
-    const [item, setItem] = useState<InboxItem>();
+    const [item, setItem] = useState<InboxItem | null>();
     useEffect(() => {
         setItem(undefined);
         if (!id) return;
@@ -45,8 +45,8 @@ function NotificationToast() {
         void apiClient.get<InboxPage>("/notifications", {
             params: { unread_only: true, limit: 1 }, signal, timeout: 5000,
         }).then(({ data }) => {
-            if (!signal.aborted) setItem(data.items.find(n => n.id === id));
-        }).catch(() => { /* Le lien vers l’historique reste disponible. */ });
+            if (!signal.aborted) setItem(data.items.find(n => n.id === id) ?? null);
+        }).catch(() => { if (!signal.aborted) setItem(null); });
         return () => controller.abort();
     }, [id, actions]);
     useEffect(() => {
@@ -55,7 +55,8 @@ function NotificationToast() {
         return () => window.clearTimeout(timer);
     }, [id, actions]);
 
-    if (!id) return null;
+    // La découverte a déjà son propre affichage sur l’accueil.
+    if (!id || item === undefined || (item && (item.id !== id || item.module === "release"))) return null;
     return (
         <div className="toast toast-end toast-bottom z-50 max-w-full">
             <div role="status" className="flex items-center gap-2 rounded-xl border border-base-300 bg-base-100 p-3 text-base-content shadow-lg">

@@ -237,6 +237,14 @@ test("no alert on login with empty history but the first new arrival is announce
     assert.equal(t.state().toastId, null);
 });
 
+test("Une annonce ouvre uniquement les notes internes et peut cibler une archive", () => {
+    const link = version => targets.notificationDestination({ target: "release.notes", payload: { version } });
+    assert.deepEqual(link([1, 2, 0]), { path: "/whats_new#version-1.2.0", state: null });
+    for (const version of [undefined, "/login", [1, 2, "../"], [-1, 2, 0], [1, 2]]) {
+        assert.equal(link(version).path, "/whats_new");
+    }
+});
+
 test("shopping and empty stock events use internal destinations only", () => {
     const link = (target, id) => targets.notificationDestination({target, payload: {shopping_list_id: id}});
     assert.deepEqual(link("shopping.active", 4), {path: "/shopping_home", state: {shoppingId: 4}});

@@ -2,7 +2,7 @@ import { ErrorNotice } from "~/components/ErrorNotice";
 import { capitalizeFirstLetter } from "~/tools/formater";
 import { notificationDestination } from "~/tools/notification-targets";
 import { ArrowRight, Bell, BellOff, CheckCheck, House,
-    MailOpen, Refrigerator, ShoppingBasket } from "lucide-react";
+    MailOpen, Refrigerator, ShoppingBasket, Sparkles } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import type { InboxItem } from "~/types/notifications";
@@ -12,6 +12,7 @@ const modules = {
     fridge: [Refrigerator, "Frigo", "bg-[#fff0d6] text-[#994d00]"],
     shopping: [ShoppingBasket, "Courses", "bg-[#e9edff] text-[#263da3]"],
     house: [House, "Maison", "bg-[#dcf6e8] text-[#09734d]"],
+    release: [Sparkles, "Nouveautés", "bg-[#e9edff] text-[#263da3]"],
     other: [Bell, "NestBoard", "bg-base-200 text-base-content"],
 } as const;
 
@@ -30,7 +31,7 @@ export function NotificationEntry({ item, close }: { item: InboxItem; close?: ()
     const unread = !item.read_at;
     const date = new Date(item.created_at);
     const [Icon, label, colors] = modules[item.module === "fridge" || item.module === "shopping" ||
-        item.module === "house" ? item.module : "other"];
+        item.module === "house" || item.module === "release" ? item.module : "other"];
     const toggle = unread ? "Marquer comme lu" : "Marquer comme non lu";
 
     function open() {

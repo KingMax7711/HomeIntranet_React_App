@@ -4,6 +4,7 @@ import type { Route } from "./+types/home";
 import type { shoppingRecap } from "~/types/shoppingRecap";
 import { useAuthStore } from "../../stores/auth";
 import { useState, useEffect } from "react";
+import { ReleaseWelcome } from "~/components/releases/ReleaseWelcome";
 import UserCard from "~/components/home_components/UserCard";
 import HouseCard from "~/components/home_components/HouseCard";
 import ShoppingRecapCard from "~/components/home_components/ShoppingRecapCard";
@@ -30,22 +31,28 @@ export default function Home() {
     const [invitationCode, setInvitationCode] = useState<string | null>(null);
     const [isHouseActionLoading, setIsHouseActionLoading] = useState(false);
 
+    const [canAnnounce, setCanAnnounce] = useState(false);
     const [retry, setRetry] = useState(0);
     const [recapError, setRecapError] = useState("");
     useEffect(() => {
         const controller = new AbortController();
         setRecapError("");
+        setCanAnnounce(false);
         const fetchShoppingRecap = async () => {
             try {
                 const r = await apiClient.get<shoppingRecap>(
                     "/shopping_list_view/shopping_list/recap",
                     { signal: controller.signal },
                 );
-                if (!controller.signal.aborted) setLocalShoppingRecap(r.data);
+                if (!controller.signal.aborted) {
+                    setLocalShoppingRecap(r.data);
+                    setCanAnnounce(r.data?.status === "preparation" || r.data?.status === "completed");
+                }
             } catch (e) {
                 if (!controller.signal.aborted) {
                     setLocalShoppingRecap(null);
-                    if (!axios.isAxiosError(e) || e.response?.status !== 404) {
+                    if (axios.isAxiosError(e) && e.response?.status === 404) setCanAnnounce(true);
+                    else {
                         setRecapError(apiErrorMessage(e, "Impossible de charger le résumé des courses."));
                     }
                 }
@@ -123,6 +130,8 @@ export default function Home() {
     };
 
     return (
+        <>
+        <ReleaseWelcome available={!user?.house_id || canAnnounce} />
         <div className="grid md:grid-cols-3 gap-6 md:px-10 flex-1">
             <div className="order-last md:order-none flex flex-col gap-8">
                 <UserCard user={user} />
@@ -146,5 +155,6 @@ export default function Home() {
             ) : <ShoppingRecapCard shoppingRecap={localShoppingRecap} />}
             {user && <FridgeHomeCard key={`${user.id}:${user.house_id}`} houseId={user.house_id} />}
         </div>
+        </>
     );
 }

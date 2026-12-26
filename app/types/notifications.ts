@@ -17,7 +17,7 @@ export type UnreadCount = {
     toast_enabled: boolean;
 };
 export type InboxPage = UnreadCount & { items: InboxItem[]; has_more: boolean };
-export type InboxQuery = { limit: number; offset: number; unread_only: boolean; module?: "house" | "fridge" | "shopping" };
+export type InboxQuery = { limit: number; offset: number; unread_only: boolean; module?: "house" | "fridge" | "shopping" | "release" };
 
 export const digestEndpoint = "/notifications/preferences?include_schedule=true";
 export type DigestSettings = {

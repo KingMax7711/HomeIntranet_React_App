@@ -1,4 +1,5 @@
 import { ErrorNotice } from "~/components/ErrorNotice";
+import { useRelease } from "./releases/ReleaseProvider";
 import NotificationBell from "./notification-bell";
 import {
     CircleUserRound,
@@ -8,9 +9,10 @@ import {
     ShoppingBasket,
     Settings,
     Refrigerator,
+    Sparkles,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import axios from "axios";
 import { apiClient } from "~/api/apiClient";
 import { useAuthStore } from "~/stores/auth";
@@ -26,6 +28,8 @@ type HouseDetailed = {
 
 export default function Navbar() {
     const navigate = useNavigate();
+    const { status, mode } = useRelease();
+    const news = status === "new" || (status === "paused" && mode === "discovery");
     const user = useAuthStore((s) => s.user);
     const endSession = useAuthStore((s) => s.endSession);
 
@@ -160,12 +164,14 @@ export default function Navbar() {
             <div className="navbar-end gap-1">
                 {user?.house_id != null && <NotificationBell key={user.id + ":" + user.house_id} />}
                 <div className="dropdown dropdown-end dropdown-bottom">
-                    <div tabIndex={0} role="button" className="btn btn-circle avatar max-sm:btn-sm">
+                    <div tabIndex={0} role="button" className="btn btn-circle avatar relative max-sm:btn-sm"
+                            aria-label={news ? "Mon compte · Nouveautés à découvrir" : "Mon compte"}>
                         <CircleUserRound className="w-6 h-6" />
+                        {news && <span aria-hidden className="absolute right-0 top-0 size-2.5 rounded-full bg-primary ring-2 ring-base-100" />}
                     </div>
                     <div
                         tabIndex={0}
-                        className="dropdown-content card bg-base-100 z-1 w-80 shadow-md"
+                        className="dropdown-content card bg-base-100 z-10 w-80 max-w-[94vw] shadow-md"
                     >
                         <div className="card-body gap-4">
                             <div className="flex items-center gap-3">
@@ -209,6 +215,15 @@ export default function Navbar() {
                                     <span className="text-sm opacity-50">—</span>
                                 )}
                             </div>
+
+                            <Link
+                                to="/whats_new"
+                                onClick={event => event.currentTarget.blur()}
+                                className="btn btn-primary btn-soft w-full"
+                            >
+                                <Sparkles size={17} /> Quoi de neuf ?
+                                {news && <span className="badge badge-sm badge-primary">{status === "paused" ? "À reprendre" : "Nouveau"}</span>}
+                            </Link>
 
                             <button
                                 type="button"
