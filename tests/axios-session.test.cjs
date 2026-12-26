@@ -52,6 +52,19 @@ test("Login, refresh et logout utilisent les cookies sans envoyer le jeton d’a
     assert.ok(calls.every(c => c.withCredentials && !c.headers.has("Authorization")));
 });
 
+test("La version suit les lectures du profil sans requête supplémentaire et disparaît à la déconnexion", async () => {
+    let version = "1.1.3";
+    const { state, calls } = fixture(() => [200, { ...profile, app_version: version }]);
+    await state().ensureSession();
+    assert.equal(state().user.app_version, "1.1.3");
+    version = "1.2.0";
+    await state().ensureSession();
+    assert.equal(state().user.app_version, version);
+    assert.deepEqual(calls.map(c => c.url), ["/users/me", "/users/me"]);
+    state().clearSession();
+    assert.equal(state().user, null);
+});
+
 test("Profil, frigo, courses et notifications partagent le renouvellement et conservent les ETags", async () => {
     let release;
     const pending = new Promise(resolve => { release = resolve; });

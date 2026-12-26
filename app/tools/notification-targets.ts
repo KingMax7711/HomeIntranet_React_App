@@ -5,6 +5,12 @@ function validId(id: unknown): id is number {
 }
 
 export function notificationDestination({ target, payload }: Pick<InboxItem, "target" | "payload">) {
+    if (target === "release.notes") {
+        const version = payload.version;
+        const hash = Array.isArray(version) && version.length === 3 &&
+            version.every(n => Number.isSafeInteger(n) && n >= 0) ? "#version-" + version.join(".") : "";
+        return { path: "/whats_new" + hash, state: null };
+    }
     if (target === "fridge.home") return { path: "/fridge_home", state: { stockAlert: true } };
     if (target === "shopping.active" && validId(payload.shopping_list_id)) {
         return { path: "/shopping_home", state: { shoppingId: payload.shopping_list_id } };

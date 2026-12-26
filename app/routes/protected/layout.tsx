@@ -1,4 +1,5 @@
 import { ErrorNotice } from "~/components/ErrorNotice";
+import { ReleaseProvider } from "~/components/releases/ReleaseProvider";
 import { NotificationProvider } from "~/components/notification-provider";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { useEffect, useRef } from "react";
@@ -20,9 +21,11 @@ export default function ProtectedLayout() {
         <div className="min-h-screen flex flex-col">
             <RequireAuth>
                 <NotificationProvider key={scope}>
-                    <Navbar />
-                    <Outlet />
-                    <Footer />
+                    <ReleaseProvider>
+                        <Navbar />
+                        <Outlet />
+                        <Footer />
+                    </ReleaseProvider>
                 </NotificationProvider>
             </RequireAuth>
         </div>

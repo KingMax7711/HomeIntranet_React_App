@@ -41,7 +41,7 @@ export default function Notifications() {
 
     const unread = params.get("vue") === "non-lues";
     const value = params.get("module");
-    const module = value === "shopping" || value === "house" || value === "fridge" ? value : undefined;
+    const module = value === "shopping" || value === "house" || value === "fridge" || value === "release" ? value : undefined;
     const requested = Number(params.get("page"));
     const page = Number.isInteger(requested) && requested > 0 && requested <= 100000000 ? requested : 1;
     const offset = (page - 1) * limit;
@@ -91,6 +91,7 @@ export default function Notifications() {
                             <option value="fridge">Frigo</option>
                             <option value="shopping">Courses</option>
                             <option value="house">Maison</option>
+                            <option value="release">Nouveautés</option>
                         </select>
                     </div>
                     {error && <ErrorNotice message={error} onRetry={actions.refresh} retrying={refreshing} className="my-2" />}

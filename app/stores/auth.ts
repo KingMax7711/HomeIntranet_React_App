@@ -13,7 +13,8 @@ type AuthStatus =
     | "forced-logout";
 
 export type AuthError = { code: string; message: string };
-export type AuthUser = User;
+// Champ absent sur les versions de l’API antérieures à « Quoi de neuf ? ».
+export type AuthUser = User & { app_version?: string | null };
 type EndSessionReason =
     | "LOGOUT"
     | "FORCED"
@@ -320,12 +321,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     },
 }));
 
+export function authSessionKey() {
+    const { user } = useAuthStore.getState();
+    return [sessionEpoch, user?.id, user?.house_id].join(":");
+}
+
 // Installer les interceptors Axios une seule fois au chargement du module.
 setupApiInterceptors({
-    sessionKey: () => {
-        const { user } = useAuthStore.getState();
-        return [sessionEpoch, user?.id, user?.house_id].join(":");
-    },
+    sessionKey: authSessionKey,
     getAccessToken: () => useAuthStore.getState().token,
     refreshAccessToken: () => useAuthStore.getState().refreshAccess(),
     onForcedLogout: async () => {
