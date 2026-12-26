@@ -1,6 +1,7 @@
 import { ErrorNotice } from "~/components/ErrorNotice";
 import { apiErrorMessage } from "~/api/errors";
-import { resolveCategory, importLineKey, importMatch, normalizeSearchText } from "~/tools/catalogSearch";
+import { resolveCategory, importMatch, normalizeSearchText } from "~/tools/catalogSearch";
+import { parseImportText } from "~/tools/shoppingImport";
 import axios from "axios";
 import { useEffect, useMemo, useState } from "react";
 import { apiClient } from "~/api/apiClient";
@@ -44,14 +45,6 @@ type ImportedItem = {
     };
 };
 
-type ParsedImportLine = {
-    sourceLine: string;
-    cleanedName: string;
-    inferredInPromotion: boolean;
-    inferredNeedCoupons: boolean;
-    inferredArticleComment: string;
-};
-
 const endpointAllProducts = "/shopping_list_globals/all_products_lite";
 const endpointAllCategories = "/shopping_list_globals/all_categories";
 const endpointCreateProduct = "/shopping_list_globals/create_product_custom";
@@ -62,78 +55,11 @@ const MAX_IMPORT_ITEMS = 200;
 
 const safeTrim = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
-const cleanImportedLine = (line: string) => {
-    let cleaned = line.trim();
-    if (!cleaned) return "";
-
-    cleaned = cleaned.replace(/^[-•●]\s*/, "").trim();
-
-    if (/^voici\s+le\s+contenu\b/i.test(cleaned)) return "";
-
-    cleaned = cleaned
-        .replace(/\s+-\s*(catalogue|bon)\b.*$/i, "")
-        .replace(/\s+-\s*jusqu['’]au\b.*$/i, "")
-        .trim();
-
-    return cleaned;
-};
-
-const inferItemHints = (line: string) => {
-    const normalized = normalizeSearchText(line);
-    return {
-        inferredNeedCoupons: /\bbon(s)?\b/.test(normalized),
-        inferredInPromotion: /\bcatalogue\b|\bpromotion\b|\bpromo\b/.test(normalized),
-    };
-};
-
-const extractArticleCommentFromLine = (line: string) => {
-    const sanitized = line.replace(/^[-•●]\s*/, "").trim();
-    if (!sanitized) return "";
-
-    const segments = sanitized
-        .split(/\s+-\s+/)
-        .map((segment) => segment.trim())
-        .filter(Boolean);
-
-    const metadata = segments.slice(1).filter((segment) => {
-        const normalized = normalizeSearchText(segment);
-        return /^(catalogue|bon)\b/.test(normalized);
-    });
-
-    return metadata.join(" • ");
-};
-
 const getValidProductId = (product: ProductLite | null) => {
     if (!product) return null;
     if (typeof product.id !== "number") return null;
     if (!Number.isInteger(product.id) || product.id <= 0) return null;
     return product.id;
-};
-
-const parseImportText = (input: string) => {
-    const seen = new Set<string>();
-    const uniqueLines: ParsedImportLine[] = [];
-
-    input.split(/\r?\n/).forEach((rawLine) => {
-        const cleanedName = cleanImportedLine(rawLine);
-        if (!cleanedName) return;
-
-        const key = importLineKey(cleanedName);
-        if (!key || seen.has(key)) return;
-
-        seen.add(key);
-        const hints = inferItemHints(rawLine);
-
-        uniqueLines.push({
-            sourceLine: rawLine.trim(),
-            cleanedName,
-            inferredInPromotion: hints.inferredInPromotion,
-            inferredNeedCoupons: hints.inferredNeedCoupons,
-            inferredArticleComment: extractArticleCommentFromLine(rawLine),
-        });
-    });
-
-    return uniqueLines;
 };
 
 export function meta() {
@@ -485,8 +411,7 @@ export default function ShoppingImport() {
                 <div className="card-body gap-4">
                     <h2 className="card-title">Importer des articles</h2>
                     <p className="text-sm opacity-70">
-                        Collez ici votre liste d'articles (un article par ligne, ou format
-                        Leclerc).
+                        Colle ta Liste Mémo E.Leclerc ou saisis un article par ligne.
                     </p>
 
                     <textarea
