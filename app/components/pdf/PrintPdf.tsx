@@ -1,7 +1,7 @@
 import { ExternalLink, Printer } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-export default function PrintInventory({ url }: { url: string }) {
+export default function PrintPdf({ url }: { url: string }) {
     const [status, setStatus] = useState<"idle" | "loading" | "requested" | "reader">("idle");
     const frame = useRef<HTMLIFrameElement>(null);
 

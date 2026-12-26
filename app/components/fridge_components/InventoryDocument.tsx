@@ -1,15 +1,8 @@
-import { Document, Font, Image, Page, Path, Svg, Text, View, pdf } from "@react-pdf/renderer";
-import regular from "@fontsource/inter/files/inter-latin-400-normal.woff?url";
-import bold from "@fontsource/inter/files/inter-latin-700-normal.woff?url";
-import logo from "~/resources/logo.ico?url";
+import { Document, Image, Page, Path, Svg, Text, View, pdf } from "@react-pdf/renderer";
+import { regular, bold, logoPng } from "../pdf/assets";
 import type { FridgeExportData } from "./prepareInventory";
 import { inventoryPages } from "./inventoryPages";
 import { expiryLabel } from "./inventory";
-
-Font.register({ family: "Inter", fonts: [
-    { src: regular, fontWeight: 400 },
-    { src: bold, fontWeight: 700 },
-] });
 
 const blue = "#0c1c8c";
 const muted = "#606980";
@@ -143,18 +136,6 @@ function Content({ block, data }: { block: Block; data: FridgeExportData }) {
             </View>
         </View>
     );
-}
-
-// The browser decodes the existing ICO; the PDF renderer accepts PNG.
-async function logoPng() {
-    const image = new window.Image();
-    image.src = logo;
-    await image.decode();
-    const canvas = document.createElement("canvas");
-    canvas.width = image.naturalWidth;
-    canvas.height = image.naturalHeight;
-    canvas.getContext("2d")!.drawImage(image, 0, 0);
-    return canvas.toDataURL("image/png");
 }
 
 export async function createInventoryPdf(data: FridgeExportData, house: string) {

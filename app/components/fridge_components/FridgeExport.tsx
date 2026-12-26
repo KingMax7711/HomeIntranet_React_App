@@ -1,6 +1,6 @@
 import { ErrorNotice } from "~/components/ErrorNotice";
-import PrintInventory from "./PrintInventory";
-import InventoryPreview from "./InventoryPreview";
+import PrintPdf from "../pdf/PrintPdf";
+import PdfPreview from "../pdf/PdfPreview";
 import { capitalizeAllWords } from "~/tools/formater";
 import { FileDown, LayoutList, List, Refrigerator, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -263,7 +263,7 @@ export default function FridgeExport({ fridges, houseId, active, fromNotificatio
                             </div>
                         </div>
                         <div className={`${preview ? "block" : "hidden"} lg:block min-w-0 min-h-0 h-full`}>
-                            {current ? <InventoryPreview key={current.url} blob={current.blob} /> : (
+                            {current ? <PdfPreview title="Inventaire" key={current.url} blob={current.blob} /> : (
                                 <div className="h-full flex flex-col gap-3 justify-center items-center rounded-2xl bg-base-100 p-4 text-center">
                                     {ready && !failed && <span className="loading loading-spinner text-primary" />}
                                     {!(failed && ready) && <p role="status">{message}</p>}
@@ -279,7 +279,7 @@ export default function FridgeExport({ fridges, houseId, active, fromNotificatio
                             )}
                             {current ? (
                                 <>
-                                    <PrintInventory key={current.url} url={current.url} />
+                                    <PrintPdf key={current.url} url={current.url} />
                                     <a className="btn btn-primary min-h-11 flex-1 lg:flex-none px-2"
                                         aria-label="Télécharger le PDF" href={current.url} download={inventoryFilename(report)}>
                                         <FileDown size={17} /> Télécharger<span className="hidden sm:inline">le PDF</span>

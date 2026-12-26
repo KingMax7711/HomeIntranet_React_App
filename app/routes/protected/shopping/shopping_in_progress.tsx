@@ -1,3 +1,4 @@
+import ShoppingExport from "~/components/shopping_components/export/ShoppingExport";
 import { useActionError } from "~/components/action-errors";
 import { apiErrorMessage } from "~/api/errors";
 import type { Route } from "./+types/shopping_in_progress";
@@ -308,8 +309,11 @@ export default function ShoppingInProgress() {
 
                 <div className="card bg-base-300 shadow-xl md:col-span-2">
                     <div className="card-body gap-4">
-                        <div className="flex items-center justify-between gap-3">
-                            <h2 className="card-title">Articles</h2>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                                <h2 className="card-title">Articles</h2>
+                                {shoppingList && <ShoppingExport key={shoppingList.id} list={shoppingList} />}
+                            </div>
                             <button
                                 type="button"
                                 className="btn btn-primary btn-sm"

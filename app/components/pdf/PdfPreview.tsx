@@ -5,7 +5,7 @@ import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 
 const control = "btn btn-ghost btn-sm min-h-11 min-w-10 px-2";
 
-export default function InventoryPreview({ blob }: { blob: Blob }) {
+export default function PdfPreview({ blob, title }: { blob: Blob; title: string }) {
     const [document, setDocument] = useState<PDFDocumentProxy | null>(null);
     const [page, setPage] = useState(1);
     const [zoom, setZoom] = useState<number | "width" | "page">("width");
@@ -109,7 +109,7 @@ export default function InventoryPreview({ blob }: { blob: Blob }) {
                         setRetry(n => n + 1);
                     }} />
                 ) : !document && <p className="text-center text-slate-700" role="status">Ouverture du PDF…</p>}
-                <canvas ref={canvas} hidden={!document || failed} role="img" aria-label={`Inventaire, page ${page}`}
+                <canvas ref={canvas} hidden={!document || failed} role="img" aria-label={`${title}, page ${page}`}
                     className="mx-auto max-w-none shadow-lg" />
             </div>
         </div>
