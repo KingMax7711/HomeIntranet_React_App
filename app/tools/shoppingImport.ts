@@ -8,9 +8,12 @@ export type ParsedImportLine = {
     inferredArticleComment: string;
 };
 
-// L'ancien partage ajoutait des précisions après le nom, séparées par des tirets.
-// Seuls les suffixes explicites comptent. « Bon » peut aussi faire partie d'une marque.
-const metadataSeparator = /\s-\s*(?=(?:catalogue|promo(?:tion)?|bons?|jusqu['’]au)\b)/i;
+// Valider la mention avant de couper le nom : « - Bons Mayennais » fait partie du produit.
+const couponLabel = /bons?\s+(?:d['’]achat\b|de\s+(?:r[ée]duction\b|\d+(?:[.,]\d+)?\s*(?:€|%|euros?\b|centimes?\b)))/;
+const metadataSeparator = new RegExp(
+    String.raw`\s-\s*(?=(?:catalogue|promo(?:tion)?|jusqu['’]au)\b|${couponLabel.source})`,
+    "i",
+);
 
 function parseArticle(sourceLine: string): ParsedImportLine {
     const [name, ...metadata] = sourceLine.split(metadataSeparator);
