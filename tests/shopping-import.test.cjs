@@ -35,6 +35,34 @@ test("Les puces collées à l’en-tête, les espaces insécables et les retours
     assert.deepEqual(names(header + "\n• •\n- "), []);
 });
 
+test("Bon et Bons dans le nom ne créent pas de coupon et ne fusionnent pas deux articles", () => {
+    const labels = ["Camembert - Bons Mayennais", "Camembert", "Biscuits - Bon Goût", "Pain - Bon de campagne"];
+    const items = parseImportText(header + "\n• " + labels.join("• "));
+    assert.deepEqual(items.map(item => item.cleanedName), labels);
+    for (const item of items) {
+        assert.equal(item.inferredNeedCoupons, false);
+        assert.equal(item.inferredInPromotion, false);
+        assert.equal(item.inferredArticleComment, "");
+    }
+});
+
+test("Une marque contenant Bons peut aussi être suivie d’une vraie offre", () => {
+    const [item] = parseImportText("Camembert - Bons Mayennais - Catalogue - Bon de 0,50\u00a0€ - Jusqu’au 12/01");
+    assert.equal(item.cleanedName, "Camembert - Bons Mayennais");
+    assert.equal(item.inferredNeedCoupons, true);
+    assert.equal(item.inferredInPromotion, true);
+    assert.equal(item.inferredArticleComment, "Catalogue • Bon de 0,50\u00a0€");
+});
+
+test("Reconnaître les mentions explicites de bons avec ou sans accents", () => {
+    for (const label of ["Bon de réduction", "BONS DE REDUCTION", "Bon de 1 €", "Bon de 10%", "Bon d’achat"]) {
+        const [item] = parseImportText("Pain - " + label);
+        assert.equal(item.cleanedName, "Pain");
+        assert.equal(item.inferredNeedCoupons, true);
+        assert.equal(item.inferredArticleComment, label);
+    }
+});
+
 test("Ancien partage : rattacher les offres au seul article concerné", () => {
     const items = parseImportText(header + "\r\n- Lait - Catalogue - Bon de réduction - Jusqu’au 12/01\r\n" +
         "• Pain - Bon de 1 €• Fruits - Catalogue de saison - Jusqu'au 23/03•Sel");
