@@ -86,7 +86,7 @@ Voici le contenu de ma Liste Mémo de l'Appli Mon E.Leclerc
 • CAFÉ X10• TOMATES 500G• CAFÉ X10
 ```
 
-Tu obtiens deux propositions. Le café apparaît une fois, avec une quantité de **1**. Le « X10 » reste dans son nom. Corrige la quantité si tu veux plusieurs boîtes. Vérifie aussi les noms de marque qui contiennent « Bon » ou « Bons » après un tiret, car ils peuvent être interprétés comme des bons de réduction dans cette version. Si l’application du magasin omet les promotions et les bons, vérifie-les toi-même.
+Tu obtiens deux propositions. Le café apparaît une fois, avec une quantité de **1**. Le « X10 » reste dans son nom. Corrige la quantité si tu veux plusieurs boîtes. Dans « Camembert - Bons Mayennais », la marque reste dans le nom. Une mention explicite comme « Bon de 0,50 € » après un tiret est reconnue comme un bon de réduction. Si l’application du magasin omet les promotions et les bons, vérifie-les toi-même.
 
 1. Contrôle les fiches reconnues. En cas d’ambiguïté, choisis le bon produit dans les suggestions ou recherche-le.
 2. Pour un produit inconnu, crée la fiche voulue dans le catalogue. Vérifie sa catégorie et son rangement au frigo.
