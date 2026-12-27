@@ -14,3 +14,11 @@ export type User = {
     house_id: Id | null;
     [key: string]: unknown;
 };
+
+export type HouseMember = Pick<User, "id" | "first_name" | "last_name" | "privileges">;
+
+export type HouseDetailed = {
+    id: Id;
+    name: string;
+    members: HouseMember[];
+};

@@ -1,3 +1,4 @@
+import { generateInvitation, joinHouse, type HouseInvitation } from "~/api/houseInvitations";
 import { ErrorNotice } from "~/components/ErrorNotice";
 import { apiErrorMessage } from "~/api/errors";
 import type { Route } from "./+types/home";
@@ -21,6 +22,12 @@ export function meta({}: Route.MetaArgs) {
 
 export default function Home() {
     const user = useAuthStore((s) => s.user);
+    // Une réponse tardive ne doit pas afficher le code dans un autre foyer ou compte.
+    return <HomeContent key={`${user?.id}:${user?.house_id}`} />;
+}
+
+function HomeContent() {
+    const user = useAuthStore((s) => s.user);
     const ensureSession = useAuthStore((s) => s.ensureSession);
     const [localShoppingRecap, setLocalShoppingRecap] = useState<shoppingRecap | null>(
         null,
@@ -28,7 +35,13 @@ export default function Home() {
     const [houseCode, setHouseCode] = useState("");
     const [newHouseName, setNewHouseName] = useState("");
     const [houseCardError, setHouseCardError] = useState<string | null>(null);
-    const [invitationCode, setInvitationCode] = useState<string | null>(null);
+    const [invitation, setInvitation] = useState<HouseInvitation | null>(null);
+    useEffect(() => {
+        if (!invitation) return;
+        const remaining = Date.parse(invitation.expires_at) - Date.now();
+        const timer = window.setTimeout(() => setInvitation(null), Math.max(0, remaining));
+        return () => window.clearTimeout(timer);
+    }, [invitation]);
     const [isHouseActionLoading, setIsHouseActionLoading] = useState(false);
 
     const [canAnnounce, setCanAnnounce] = useState(false);
@@ -73,7 +86,8 @@ export default function Home() {
         setIsHouseActionLoading(true);
 
         try {
-            const r = await apiClient.post(`/houses/join/${houseCode}`);
+            await joinHouse(houseCode);
+            setHouseCode("");
             await ensureSession();
         } catch (e) {
             setHouseCardError(apiErrorMessage(e, "Impossible de rejoindre cette maison."));
@@ -105,8 +119,8 @@ export default function Home() {
         setIsHouseActionLoading(true);
 
         try {
-            const r = await apiClient.post(`/houses/generate_invitation_code`);
-            setInvitationCode(r.data.invitation_code);
+            setInvitation(null);
+            setInvitation(await generateInvitation());
         } catch (e) {
             setHouseCardError(apiErrorMessage(e, "Impossible de générer le code d’invitation."));
         } finally {
@@ -120,7 +134,8 @@ export default function Home() {
         setIsHouseActionLoading(true);
 
         try {
-            const r = await apiClient.post(`/houses/leave`);
+            await apiClient.post("/houses/leave");
+            setInvitation(null);
             await ensureSession();
         } catch (e) {
             setHouseCardError(apiErrorMessage(e, "Impossible de quitter la maison."));
@@ -141,7 +156,7 @@ export default function Home() {
                     onGenerateInvitation={handleGenerateInvitation}
                     onLeftHouse={handleLeftHouse}
                     onCreateHouse={handleCreateHouse}
-                    invitationCode={invitationCode}
+                    invitation={invitation}
                     isLoading={isHouseActionLoading}
                     code={houseCode}
                     onChangeCode={setHouseCode}

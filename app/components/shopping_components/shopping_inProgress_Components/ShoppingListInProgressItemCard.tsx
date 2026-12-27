@@ -1,5 +1,5 @@
 import type { ShoppingListItemDetailed } from "~/stores/shopping_list";
-import type { User } from "~/types/domain";
+import type { HouseMember } from "~/types/domain";
 import StorageBadge from "~/components/shopping_components/StorageBadge";
 import {
     capitalizeAllWords,
@@ -53,7 +53,7 @@ export default function ShoppingListInProgressItemCard({
     item: ShoppingListItemDetailed;
     onEdit: (item: ShoppingListItemDetailed) => void;
     onDelete: (item: ShoppingListItemDetailed) => void;
-    members: User[];
+    members: HouseMember[];
     isBusy?: boolean;
     onAssignUser: (item: ShoppingListItemDetailed, userId: number) => void;
     onSetStatus: (

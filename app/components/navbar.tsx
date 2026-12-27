@@ -16,15 +16,9 @@ import { Link, useNavigate } from "react-router";
 import axios from "axios";
 import { apiClient } from "~/api/apiClient";
 import { useAuthStore } from "~/stores/auth";
-import type { User } from "~/types/domain";
+import type { HouseDetailed } from "~/types/domain";
 import { capitalizeAllWords } from "~/tools/formater";
 import logo from "../resources/logo.ico";
-
-type HouseDetailed = {
-    id: number;
-    name: string;
-    members: User[];
-};
 
 export default function Navbar() {
     const navigate = useNavigate();
@@ -45,7 +39,7 @@ export default function Navbar() {
     }, [user]);
 
     useEffect(() => {
-        if (!user) {
+        if (!user?.house_id) {
             setHouse(null);
             setHouseStatus("idle");
             return;
@@ -203,7 +197,7 @@ export default function Navbar() {
                                     </span>
                                 ) : houseStatus === "loaded" ? (
                                     <span className="badge badge-primary badge-outline max-w-48 truncate">
-                                        {capitalizeAllWords(house?.name ?? "")}
+                                        {capitalizeAllWords(house?.id === user?.house_id ? house?.name ?? "" : "")}
                                     </span>
                                 ) : houseStatus === "none" ? (
                                     <span className="badge badge-ghost badge-outline">

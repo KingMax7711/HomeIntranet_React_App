@@ -13,7 +13,7 @@ import type { ShoppingListView } from "~/stores/shopping_list";
 import FormAjoutArticle from "~/components/shopping_components/FormAjoutArticle";
 import FormEditArticle from "~/components/shopping_components/FormEditArticle";
 import { useNavigate } from "react-router";
-import type { User } from "~/types/domain";
+import type { HouseDetailed } from "~/types/domain";
 import { useAuthStore } from "~/stores/auth";
 import { sortByCustomSortIndex } from "~/tools/formater";
 
@@ -30,12 +30,6 @@ export default function ShoppingInProgress() {
     const shoppingListRefresh = useShoppingListStore((state) => state.forceSync);
     const userId = useAuthStore((state) => state.user?.id);
     const navigate = useNavigate();
-
-    type HouseDetailed = {
-        id: number;
-        name: string;
-        members: User[];
-    };
 
     const [house, setHouse] = useState<HouseDetailed | null>(null);
     const [houseStatus, setHouseStatus] = useState<
