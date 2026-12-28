@@ -1,4 +1,7 @@
-import axios from "axios";
+import { ErrorNotice } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
+import { resolveCategory, importMatch, normalizeSearchText } from "~/tools/catalogSearch";
+import { parseImportText } from "~/tools/shoppingImport";
 import { useEffect, useMemo, useState } from "react";
 import { apiClient } from "~/api/apiClient";
 import ImportedProductCard from "~/components/shopping_components/shopping_import_component/ImportedProductCard";
@@ -10,6 +13,7 @@ type ProductLite = {
     default_price?: number | null;
     comment?: string | null;
     category?: string | null;
+    fridge_product?: boolean;
 };
 
 type CategoryLite = {
@@ -32,19 +36,12 @@ type ImportedItem = {
         categoryName: string;
         defaultPrice: string;
         comment: string;
+        fridgeProduct: boolean;
         quantity: number;
         articleComment: string;
         inPromotion: boolean;
         needCoupons: boolean;
     };
-};
-
-type ParsedImportLine = {
-    sourceLine: string;
-    cleanedName: string;
-    inferredInPromotion: boolean;
-    inferredNeedCoupons: boolean;
-    inferredArticleComment: string;
 };
 
 const endpointAllProducts = "/shopping_list_globals/all_products_lite";
@@ -55,186 +52,13 @@ const endpointRegisterArticle = "/shopping_list_globals/register_article";
 const MAX_IMPORT_CHARACTERS = 20000;
 const MAX_IMPORT_ITEMS = 200;
 
-const normalize = (value: string) =>
-    value
-        .trim()
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "");
 const safeTrim = (value: unknown) => (typeof value === "string" ? value.trim() : "");
-
-const normalizeForMatch = (value: string) => {
-    const singularized = value
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/\p{Diacritic}/gu, "")
-        .replace(/[’']/g, " ")
-        .replace(/[^a-z0-9]+/g, " ")
-        .split(" ")
-        .filter(Boolean)
-        .map((token) => {
-            if (token.length > 3 && token.endsWith("s")) return token.slice(0, -1);
-            if (token.length > 4 && token.endsWith("x")) return token.slice(0, -1);
-            return token;
-        });
-
-    return singularized.join(" ").trim();
-};
-
-const cleanImportedLine = (line: string) => {
-    let cleaned = line.trim();
-    if (!cleaned) return "";
-
-    cleaned = cleaned.replace(/^[-•●]\s*/, "").trim();
-
-    if (/^voici\s+le\s+contenu\b/i.test(cleaned)) return "";
-
-    cleaned = cleaned
-        .replace(/\s+-\s*(catalogue|bon)\b.*$/i, "")
-        .replace(/\s+-\s*jusqu['’]au\b.*$/i, "")
-        .trim();
-
-    return cleaned;
-};
-
-const normalizeForHint = (value: string) =>
-    value
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/\p{Diacritic}/gu, "")
-        .replace(/[^a-z0-9\s]+/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
-
-const inferItemHints = (line: string) => {
-    const normalized = normalizeForHint(line);
-    return {
-        inferredNeedCoupons: /\bbon(s)?\b/.test(normalized),
-        inferredInPromotion: /\bcatalogue\b|\bpromotion\b|\bpromo\b/.test(normalized),
-    };
-};
-
-const extractArticleCommentFromLine = (line: string) => {
-    const sanitized = line.replace(/^[-•●]\s*/, "").trim();
-    if (!sanitized) return "";
-
-    const segments = sanitized
-        .split(/\s+-\s+/)
-        .map((segment) => segment.trim())
-        .filter(Boolean);
-
-    const metadata = segments.slice(1).filter((segment) => {
-        const normalized = normalizeForHint(segment);
-        return /^(catalogue|bon)\b/.test(normalized);
-    });
-
-    return metadata.join(" • ");
-};
-
-const buildBigrams = (text: string) => {
-    if (text.length < 2) return [text];
-    const arr: string[] = [];
-    for (let index = 0; index < text.length - 1; index += 1) {
-        arr.push(text.slice(index, index + 2));
-    }
-    return arr;
-};
-
-const diceCoefficient = (left: string, right: string) => {
-    if (!left || !right) return 0;
-    if (left === right) return 1;
-
-    const leftBigrams = buildBigrams(left);
-    const rightBigrams = buildBigrams(right);
-    const rightCounts = new Map<string, number>();
-
-    rightBigrams.forEach((gram) => {
-        rightCounts.set(gram, (rightCounts.get(gram) ?? 0) + 1);
-    });
-
-    let common = 0;
-    leftBigrams.forEach((gram) => {
-        const count = rightCounts.get(gram) ?? 0;
-        if (count > 0) {
-            common += 1;
-            rightCounts.set(gram, count - 1);
-        }
-    });
-
-    return (2 * common) / (leftBigrams.length + rightBigrams.length);
-};
-
-const scoreMatch = (leftNormalized: string, rightNormalized: string) => {
-    if (!leftNormalized || !rightNormalized) return 0;
-    if (leftNormalized === rightNormalized) return 1;
-
-    const leftCompact = leftNormalized.replace(/\s+/g, "");
-    const rightCompact = rightNormalized.replace(/\s+/g, "");
-
-    let containsScore = 0;
-    if (rightCompact.includes(leftCompact) || leftCompact.includes(rightCompact)) {
-        containsScore =
-            Math.min(leftCompact.length, rightCompact.length) /
-            Math.max(leftCompact.length, rightCompact.length);
-    }
-
-    const leftTokens = new Set(leftNormalized.split(" ").filter(Boolean));
-    const rightTokens = new Set(rightNormalized.split(" ").filter(Boolean));
-
-    let commonTokens = 0;
-    leftTokens.forEach((token) => {
-        if (rightTokens.has(token)) commonTokens += 1;
-    });
-
-    const tokenScore =
-        commonTokens / Math.max(1, Math.max(leftTokens.size, rightTokens.size));
-    const diceScore = diceCoefficient(leftCompact, rightCompact);
-
-    const leftFirst = leftNormalized.split(" ")[0] ?? "";
-    const rightFirst = rightNormalized.split(" ")[0] ?? "";
-    const firstTokenBonus = leftFirst && leftFirst === rightFirst ? 0.08 : 0;
-
-    return Math.min(
-        1,
-        Math.max(tokenScore, diceScore * 0.92, containsScore * 0.9) + firstTokenBonus,
-    );
-};
-
-const getAutoMatchThreshold = (tokenCount: number) => (tokenCount <= 1 ? 0.84 : 0.72);
-
-const getSuggestionThreshold = (tokenCount: number) => (tokenCount <= 1 ? 0.62 : 0.48);
 
 const getValidProductId = (product: ProductLite | null) => {
     if (!product) return null;
     if (typeof product.id !== "number") return null;
     if (!Number.isInteger(product.id) || product.id <= 0) return null;
     return product.id;
-};
-
-const parseImportText = (input: string) => {
-    const seen = new Set<string>();
-    const uniqueLines: ParsedImportLine[] = [];
-
-    input.split(/\r?\n/).forEach((rawLine) => {
-        const cleanedName = cleanImportedLine(rawLine);
-        if (!cleanedName) return;
-
-        const key = normalizeForMatch(cleanedName);
-        if (!key || seen.has(key)) return;
-
-        seen.add(key);
-        const hints = inferItemHints(rawLine);
-
-        uniqueLines.push({
-            sourceLine: rawLine.trim(),
-            cleanedName,
-            inferredInPromotion: hints.inferredInPromotion,
-            inferredNeedCoupons: hints.inferredNeedCoupons,
-            inferredArticleComment: extractArticleCommentFromLine(rawLine),
-        });
-    });
-
-    return uniqueLines;
 };
 
 export function meta() {
@@ -244,15 +68,45 @@ export function meta() {
     ];
 }
 
+function useImportOptions<T>(endpoint: string, errorMessage: string) {
+    const [items, setItems] = useState<T[]>([]);
+    const [revision, setRevision] = useState(0);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        const { signal } = controller;
+
+        async function load() {
+            setLoading(true);
+            setError(null);
+            try {
+                const { data } = await apiClient.get<T[]>(endpoint, { signal });
+                if (!signal.aborted && Array.isArray(data)) setItems(data);
+            } catch (error) {
+                // Une relecture en échec ne doit pas effacer les suggestions déjà disponibles.
+                if (!signal.aborted) setError(apiErrorMessage(error, errorMessage));
+            } finally {
+                if (!signal.aborted) setLoading(false);
+            }
+        }
+
+        void load();
+        return () => controller.abort();
+    }, [endpoint, errorMessage, revision]);
+
+    return { items, loading, error, reload: () => setRevision((value) => value + 1) };
+}
+
 export default function ShoppingImport() {
     const shoppingListId = useShoppingListStore((state) => state.view?.id);
     const forceSyncShoppingList = useShoppingListStore((state) => state.forceSync);
 
     const [importText, setImportText] = useState("");
-    const [products, setProducts] = useState<ProductLite[]>([]);
-    const [categories, setCategories] = useState<CategoryLite[]>([]);
-    const [refetchData, setRefetchData] = useState(0);
-    const [productsLoading, setProductsLoading] = useState(true);
+    const products = useImportOptions<ProductLite>(endpointAllProducts, "Impossible de charger les produits.");
+    const categories = useImportOptions<CategoryLite>(endpointAllCategories, "Impossible de charger les catégories.");
+    const catalogLoading = products.loading || categories.loading;
     const [importedItems, setImportedItems] = useState<ImportedItem[]>([]);
     const [pendingByItemId, setPendingByItemId] = useState<
         Record<number, "catalog" | "list">
@@ -261,88 +115,6 @@ export default function ShoppingImport() {
     const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
     const hasContent = useMemo(() => importText.trim().length > 0, [importText]);
-
-    useEffect(() => {
-        const controller = new AbortController();
-
-        (async () => {
-            setProductsLoading(true);
-            try {
-                const [productsResponse, categoriesResponse] = await Promise.all([
-                    apiClient.get<ProductLite[]>(endpointAllProducts, {
-                        signal: controller.signal,
-                    }),
-                    apiClient.get<CategoryLite[]>(endpointAllCategories, {
-                        signal: controller.signal,
-                    }),
-                ]);
-
-                setProducts(
-                    Array.isArray(productsResponse.data) ? productsResponse.data : [],
-                );
-                setCategories(
-                    Array.isArray(categoriesResponse.data) ? categoriesResponse.data : [],
-                );
-            } catch (error) {
-                if (axios.isAxiosError(error) && error.code === "ERR_CANCELED") return;
-                console.error("Erreur chargement catalogue produits:", error);
-                setProducts([]);
-                setCategories([]);
-            } finally {
-                setProductsLoading(false);
-            }
-        })();
-
-        return () => controller.abort();
-    }, [refetchData]);
-
-    const findBestProduct = (normalizedName: string) => {
-        let bestProduct: ProductLite | null = null;
-        let bestScore = 0;
-
-        products.forEach((product) => {
-            const candidate = normalizeForMatch(product.name ?? "");
-            if (!candidate) return;
-
-            const score = scoreMatch(normalizedName, candidate);
-            if (score > bestScore) {
-                bestScore = score;
-                bestProduct = product;
-            }
-        });
-
-        const tokenCount = normalizedName.split(" ").filter(Boolean).length;
-        const autoThreshold = getAutoMatchThreshold(tokenCount);
-        const suggestionThreshold = getSuggestionThreshold(tokenCount);
-
-        if (bestScore >= autoThreshold) {
-            return {
-                product: bestProduct,
-                matchOrigin: "auto" as const,
-                score: bestScore,
-                suggestedProduct: null,
-                suggestionScore: 0,
-            };
-        }
-
-        if (bestScore >= suggestionThreshold) {
-            return {
-                product: null,
-                matchOrigin: "none" as const,
-                score: bestScore,
-                suggestedProduct: bestProduct,
-                suggestionScore: bestScore,
-            };
-        }
-
-        return {
-            product: null,
-            matchOrigin: "none" as const,
-            score: bestScore,
-            suggestedProduct: null,
-            suggestionScore: 0,
-        };
-    };
 
     const updateDraft = <K extends keyof ImportedItem["draft"]>(
         itemId: number,
@@ -420,21 +192,13 @@ export default function ShoppingImport() {
         setPendingByItemId((current) => ({ ...current, [item.id]: "catalog" }));
 
         const categoryTrim = safeTrim(item.draft.categoryName);
-        const resolvedCategory = categoryTrim
-            ? categories.find(
-                  (category) => normalize(category.name) === normalize(categoryTrim),
-              )
-            : undefined;
-        const categoryPayload = categoryTrim
-            ? resolvedCategory
-                ? resolvedCategory.id
-                : { name: categoryTrim }
-            : null;
+        const categoryPayload = resolveCategory(categories.items, categoryTrim);
 
         const payload: Record<string, unknown> = {
             name,
             category_id: categoryPayload,
             comment: safeTrim(item.draft.comment),
+            fridge_product: !!item.draft.fridgeProduct,
         };
 
         const parsedDefaultPrice = Number(item.draft.defaultPrice);
@@ -467,6 +231,7 @@ export default function ShoppingImport() {
                                     ? parsedDefaultPrice
                                     : null,
                             comment: safeTrim(item.draft.comment) || null,
+                            fridge_product: !!item.draft.fridgeProduct,
                         },
                         matchOrigin: "catalog",
                         suggestedProduct: null,
@@ -475,18 +240,11 @@ export default function ShoppingImport() {
                 }),
             );
 
-            setRefetchData((value) => value + 1);
+            products.reload();
+            if (categoryPayload && typeof categoryPayload === "object") categories.reload();
             setActionSuccess(`Produit “${name}” ajouté au catalogue.`);
         } catch (error) {
-            const detail = axios.isAxiosError(error)
-                ? (error.response?.data as { detail?: unknown } | undefined)?.detail
-                : undefined;
-
-            setActionError(
-                typeof detail === "string" && detail.trim()
-                    ? detail
-                    : "Impossible d’ajouter le produit au catalogue.",
-            );
+            setActionError(apiErrorMessage(error, "Impossible d’ajouter le produit au catalogue."));
         } finally {
             setPendingByItemId((current) => {
                 const next = { ...current };
@@ -519,16 +277,7 @@ export default function ShoppingImport() {
         setPendingByItemId((current) => ({ ...current, [item.id]: "list" }));
 
         const categoryTrim = safeTrim(item.draft.categoryName);
-        const resolvedCategory = categoryTrim
-            ? categories.find(
-                  (category) => normalize(category.name) === normalize(categoryTrim),
-              )
-            : undefined;
-        const categoryPayload = categoryTrim
-            ? resolvedCategory
-                ? resolvedCategory.id
-                : { name: categoryTrim }
-            : null;
+        const categoryPayload = resolveCategory(categories.items, categoryTrim);
 
         const parsedDefaultPrice = Number(item.draft.defaultPrice);
 
@@ -539,6 +288,7 @@ export default function ShoppingImport() {
             : {
                   name,
                   category_id: categoryPayload,
+                  fridge_product: !!item.draft.fridgeProduct,
                   default_price:
                       Number.isFinite(parsedDefaultPrice) && parsedDefaultPrice >= 0
                           ? parsedDefaultPrice
@@ -560,6 +310,9 @@ export default function ShoppingImport() {
 
         try {
             await apiClient.post(endpointRegisterArticle, payload);
+            if (!matchedProductId && categoryPayload && typeof categoryPayload === "object") {
+                categories.reload();
+            }
             setImportedItems((current) =>
                 current.filter((currentItem) => currentItem.id !== item.id),
             );
@@ -568,15 +321,7 @@ export default function ShoppingImport() {
             );
             await forceSyncShoppingList().catch(() => null);
         } catch (error) {
-            const detail = axios.isAxiosError(error)
-                ? (error.response?.data as { detail?: unknown } | undefined)?.detail
-                : undefined;
-
-            setActionError(
-                typeof detail === "string" && detail.trim()
-                    ? detail
-                    : "Impossible d’ajouter l’article à la liste.",
-            );
+            setActionError(apiErrorMessage(error, "Impossible d’ajouter l’article à la liste."));
         } finally {
             setPendingByItemId((current) => {
                 const next = { ...current };
@@ -605,9 +350,9 @@ export default function ShoppingImport() {
         }
 
         const nextItems: ImportedItem[] = parsedLines.map((entry, index) => {
-            const normalizedName = normalizeForMatch(entry.cleanedName);
+            const normalizedName = normalizeSearchText(entry.cleanedName);
             const { product, matchOrigin, score, suggestedProduct, suggestionScore } =
-                findBestProduct(normalizedName);
+                importMatch(products.items, normalizedName);
 
             return {
                 id: Date.now() + index,
@@ -624,6 +369,7 @@ export default function ShoppingImport() {
                     categoryName: "",
                     defaultPrice: "",
                     comment: "",
+                    fridgeProduct: false,
                     quantity: 1,
                     articleComment: entry.inferredArticleComment,
                     inPromotion: entry.inferredInPromotion,
@@ -664,8 +410,7 @@ export default function ShoppingImport() {
                 <div className="card-body gap-4">
                     <h2 className="card-title">Importer des articles</h2>
                     <p className="text-sm opacity-70">
-                        Collez ici votre liste d'articles (un article par ligne, ou format
-                        Leclerc).
+                        Colle ta Liste Mémo E.Leclerc ou saisis un article par ligne.
                     </p>
 
                     <textarea
@@ -679,7 +424,7 @@ export default function ShoppingImport() {
                         <button
                             type="button"
                             className="btn w-full sm:w-auto"
-                            disabled={productsLoading}
+                            disabled={catalogLoading}
                             onClick={() => {
                                 void handlePasteFromClipboard();
                             }}
@@ -690,19 +435,19 @@ export default function ShoppingImport() {
                         <button
                             type="button"
                             className="btn btn-primary w-full sm:w-auto"
-                            disabled={!hasContent || productsLoading}
+                            disabled={!hasContent || catalogLoading}
                             onClick={handleImport}
                         >
-                            {productsLoading
+                            {catalogLoading
                                 ? "Chargement du catalogue..."
                                 : "Importer les articles"}
                         </button>
                     </div>
 
+                    <ErrorNotice message={products.error} onRetry={products.reload} className="mt-2" />
+                    <ErrorNotice message={categories.error} onRetry={categories.reload} className="mt-2" />
                     {actionError ? (
-                        <div className="alert alert-error mt-2">
-                            <span>{actionError}</span>
-                        </div>
+                        <ErrorNotice message={actionError} className="mt-2" />
                     ) : null}
 
                     {actionSuccess ? (
@@ -731,7 +476,7 @@ export default function ShoppingImport() {
                                 <ImportedProductCard
                                     key={item.id}
                                     item={item}
-                                    categories={categories}
+                                    categories={categories.items}
                                     showDivider={false}
                                     isLoading={!!pendingByItemId[item.id]}
                                     canRejectAutoMatch={
@@ -756,6 +501,9 @@ export default function ShoppingImport() {
                                     }
                                     onCommentChange={(value) =>
                                         updateDraft(item.id, "comment", value)
+                                    }
+                                    onFridgeProductChange={(checked) =>
+                                        updateDraft(item.id, "fridgeProduct", checked)
                                     }
                                     onQuantityChange={(value) =>
                                         updateDraft(item.id, "quantity", value)

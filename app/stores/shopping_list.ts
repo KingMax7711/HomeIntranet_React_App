@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import axios from "axios";
 import { apiClient } from "../api/apiClient";
-import { useAuthStore } from "./auth";
 
 export type UserInList = {
     id: number;
@@ -14,6 +13,7 @@ export type ProductBase = {
     name: string;
     comment?: string;
     category?: string;
+    fridge_product?: boolean;
 };
 
 export type ShoppingListItemDetailed = {
@@ -83,7 +83,7 @@ type ShoppingListState = {
     startSync: () => Promise<ShoppingListView | null>;
     stopSync: () => void;
     forceSync: () => Promise<ShoppingListView | null>;
-    ensureSync: () => Promise<ShoppingListView | null>;
+    ensureSync: (options?: { ignoreEtag?: boolean }) => Promise<ShoppingListView | null>;
 
     _fetchSync: (opts?: {
         ignoreEtag?: boolean;
@@ -121,6 +121,8 @@ const getEtagHeader = (headers: unknown): string | null => {
 
 const endpointSynchronize = "/shopping_list_view/shopping_list/synchronize";
 
+let scopeVersion = 0;
+
 export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
     enabled: false,
     status: "idle",
@@ -140,6 +142,8 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
     _setEvent: (evt) => set({ lastEvent: evt }),
 
     clear: () => {
+        scopeVersion++;
+        set({ _inFlight: null, status: "idle" });
         set({ view: null, etag: null, lastSyncAt: null, error: null, lastEvent: "" });
     },
 
@@ -149,6 +153,7 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
         if (etag) headers["If-None-Match"] = etag;
 
         const res = await apiClient.get<ShoppingListView>(endpointSynchronize, {
+            timeout: 10000,
             headers,
             validateStatus: (s) => (s >= 200 && s < 300) || s === 304 || s === 404,
         });
@@ -159,19 +164,22 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
         return { kind: "updated", view: res.data, etag: newEtag };
     },
 
-    ensureSync: async () => {
+    ensureSync: async (options) => {
+        const scope = scopeVersion;
         const state = get();
         if (!state.enabled) return state.view;
         if (state._inFlight) return state._inFlight;
 
         const promise = (async () => {
-            set({ error: null });
-            if (!["ready", "no-list"].includes(get().status)) get()._setStatus("syncing");
+            // Garder le bandeau stable pendant les relectures automatiques, jusqu’à une réponse valide.
+            if (["idle", "starting"].includes(get().status)) get()._setStatus("syncing");
             log("info", "Synchronisation liste de courses");
 
             try {
-                const r = await get()._fetchSync();
+                const r = await get()._fetchSync(options);
+                if (scope !== scopeVersion) return null;
 
+                set({ error: null });
                 if (r.kind === "no-list") {
                     set({ view: null, etag: null, lastSyncAt: Date.now() });
                     get()._setStatus("no-list");
@@ -190,28 +198,25 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
                     return get().view;
                 }
 
-                const derivedEtag = r.etag ?? `"${r.view.version}"`;
+                const derivedEtag = r.etag;
                 set({ view: r.view, etag: derivedEtag, lastSyncAt: Date.now() });
                 get()._setStatus("ready");
                 get()._setEvent("updated");
                 log("info", `Liste mise à jour (v${r.view.version})`);
                 return r.view;
             } catch (e) {
+                if (scope !== scopeVersion) return null;
+                if (axios.isCancel(e)) throw e;
                 const code = getHttpStatus(e);
                 const net = !axios.isAxiosError(e) || !e.response;
 
                 if (net) {
-                    log("warn", "Erreur réseau -> recovering", e);
-                    // Aligner l'UX: si l'API tombe, on déclenche aussi la logique "recovering" d'auth
-                    // pour afficher le message global (et typiquement démonter les routes qui arrêtent le polling).
-                    useAuthStore
-                        .getState()
-                        .forceReconnect()
-                        .catch(() => {});
+                    log("warn", "Erreur réseau -> recovering");
+                    // Une lecture des courses ne décide pas de la validité de la session.
                     get()._setStatus("recovering");
                     get()._setError("NETWORK", "API injoignable");
                 } else {
-                    log("error", "Erreur API liste de courses", e);
+                    log("error", "Erreur API liste de courses", code);
                     get()._setStatus("error");
                     get()._setError(`HTTP_${code ?? "UNKNOWN"}`, "Echec synchronisation");
                 }
@@ -225,51 +230,23 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
         try {
             return await promise;
         } finally {
-            set({ _inFlight: null });
+            if (scope === scopeVersion) set({ _inFlight: null });
         }
     },
 
     forceSync: async () => {
+        const scope = scopeVersion;
         if (!get().enabled) return get().view;
-        if (get()._inFlight) return get()._inFlight;
-        log("info", "Force sync liste de courses");
-
-        const promise = (async () => {
-            set({ error: null });
-            get()._setStatus("syncing");
-            try {
-                const r = await get()._fetchSync({ ignoreEtag: true });
-                if (r.kind === "no-list") {
-                    set({ view: null, etag: null, lastSyncAt: Date.now() });
-                    get()._setStatus("no-list");
-                    get()._setEvent("no-current-list");
-                    return null;
-                }
-
-                if (r.kind === "not-modified") {
-                    if (r.etag) set({ etag: r.etag });
-                    set({ lastSyncAt: Date.now() });
-                    get()._setStatus("ready");
-                    get()._setEvent("not-modified");
-                    return get().view;
-                }
-
-                const derivedEtag = r.etag ?? `"${r.view.version}"`;
-                set({ view: r.view, etag: derivedEtag, lastSyncAt: Date.now() });
-                get()._setStatus("ready");
-                get()._setEvent("updated");
-                return r.view;
-            } finally {
-                get()._adjustHeartbeat();
-            }
-        })();
-
-        set({ _inFlight: promise });
-        try {
-            return await promise;
-        } finally {
-            set({ _inFlight: null });
+        const ongoing = get()._inFlight;
+        if (ongoing) {
+            // Une lecture lancée avant une modification ne peut pas la confirmer.
+            await ongoing.catch(() => null);
+            if (scope !== scopeVersion) return null;
+            if (!get().enabled) return null;
+            if (get()._inFlight) return get()._inFlight;
         }
+        // Même traitement des pannes que la lecture périodique, sans utiliser l’ETag.
+        return get().ensureSync({ ignoreEtag: true });
     },
 
     startSync: async () => {

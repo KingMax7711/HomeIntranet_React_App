@@ -1,3 +1,6 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
+import { useRelease } from "./releases/ReleaseProvider";
+import NotificationBell from "./notification-bell";
 import {
     CircleUserRound,
     House,
@@ -5,23 +8,22 @@ import {
     NotebookPen,
     ShoppingBasket,
     Settings,
+    Refrigerator,
+    Sparkles,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import axios from "axios";
 import { apiClient } from "~/api/apiClient";
 import { useAuthStore } from "~/stores/auth";
-import type { User } from "~/types/domain";
+import type { HouseDetailed } from "~/types/domain";
 import { capitalizeAllWords } from "~/tools/formater";
-
-type HouseDetailed = {
-    id: number;
-    name: string;
-    members: User[];
-};
+import logo from "../resources/logo.ico";
 
 export default function Navbar() {
     const navigate = useNavigate();
+    const { status, mode } = useRelease();
+    const news = status === "new" || (status === "paused" && mode === "discovery");
     const user = useAuthStore((s) => s.user);
     const endSession = useAuthStore((s) => s.endSession);
 
@@ -37,7 +39,7 @@ export default function Navbar() {
     }, [user]);
 
     useEffect(() => {
-        if (!user) {
+        if (!user?.house_id) {
             setHouse(null);
             setHouseStatus("idle");
             return;
@@ -83,21 +85,28 @@ export default function Navbar() {
     };
 
     return (
-        <div className="navbar bg-base-100">
+        <div className="navbar relative bg-base-100 max-sm:px-1">
             <div className="navbar-start">
                 <div className="">
                     <button
-                        className="btn btn-ghost normal-case text-xl"
+                        className="btn btn-ghost normal-case text-xl hidden sm:block"
                         onClick={() => navigate("/")}
                         aria-label="Accueil"
                     >
                         NestBoard
                     </button>
+                    <button
+                        className="sm:hidden"
+                        onClick={() => navigate("/")}
+                        aria-label="Accueil"
+                    >
+                        <img src={logo} alt="Logo" className="size-8 sm:size-11" />
+                    </button>
                 </div>
             </div>
             <div className="navbar-center">
-                <div className="container px-2 rounded-full bg-base-300">
-                    <ul className="menu menu-horizontal px-1">
+                <div className="container sm:px-2 rounded-full bg-base-300">
+                    <ul className="menu menu-horizontal px-1 max-sm:[&_button]:btn-sm max-sm:[&_svg]:size-5">
                         <li>
                             <button
                                 onClick={() => navigate("/")}
@@ -114,6 +123,15 @@ export default function Navbar() {
                                 aria-label="Courses"
                             >
                                 <ShoppingBasket className="w-6 h-6" />
+                            </button>
+                        </li>
+                        <li>
+                            <button
+                                onClick={() => navigate("/fridge_home")}
+                                className="btn btn-ghost btn-circle"
+                                aria-label="Frigo"
+                            >
+                                <Refrigerator className="w-6 h-6" />
                             </button>
                         </li>
                         <li>
@@ -137,14 +155,17 @@ export default function Navbar() {
                     </ul>
                 </div>
             </div>
-            <div className="navbar-end">
+            <div className="navbar-end gap-1">
+                {user?.house_id != null && <NotificationBell key={user.id + ":" + user.house_id} />}
                 <div className="dropdown dropdown-end dropdown-bottom">
-                    <div tabIndex={0} role="button" className="btn btn-circle avatar">
+                    <div tabIndex={0} role="button" className="btn btn-circle avatar relative max-sm:btn-sm"
+                            aria-label={news ? "Mon compte · Nouveautés à découvrir" : "Mon compte"}>
                         <CircleUserRound className="w-6 h-6" />
+                        {news && <span aria-hidden className="absolute right-0 top-0 size-2.5 rounded-full bg-primary ring-2 ring-base-100" />}
                     </div>
                     <div
                         tabIndex={0}
-                        className="dropdown-content card bg-base-100 z-1 w-80 shadow-md"
+                        className="dropdown-content card bg-base-100 z-10 w-80 max-w-[94vw] shadow-md"
                     >
                         <div className="card-body gap-4">
                             <div className="flex items-center gap-3">
@@ -176,20 +197,27 @@ export default function Navbar() {
                                     </span>
                                 ) : houseStatus === "loaded" ? (
                                     <span className="badge badge-primary badge-outline max-w-48 truncate">
-                                        {capitalizeAllWords(house?.name ?? "")}
+                                        {capitalizeAllWords(house?.id === user?.house_id ? house?.name ?? "" : "")}
                                     </span>
                                 ) : houseStatus === "none" ? (
                                     <span className="badge badge-ghost badge-outline">
                                         Aucune
                                     </span>
                                 ) : houseStatus === "error" ? (
-                                    <span className="text-sm text-error">
-                                        Indisponible
-                                    </span>
+                                    <ErrorNotice message="Indisponible" polite />
                                 ) : (
                                     <span className="text-sm opacity-50">—</span>
                                 )}
                             </div>
+
+                            <Link
+                                to="/whats_new"
+                                onClick={event => event.currentTarget.blur()}
+                                className="btn btn-primary btn-soft w-full"
+                            >
+                                <Sparkles size={17} /> Quoi de neuf ?
+                                {news && <span className="badge badge-sm badge-primary">{status === "paused" ? "À reprendre" : "Nouveau"}</span>}
+                            </Link>
 
                             <button
                                 type="button"

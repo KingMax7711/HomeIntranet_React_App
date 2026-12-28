@@ -1,7 +1,12 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
+import { useActionError } from "~/components/action-errors";
+import { apiErrorMessage } from "~/api/errors";
+import { searchCatalog } from "~/tools/catalogSearch";
 import axios from "axios";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiClient } from "~/api/apiClient";
 import MallCard from "~/components/shopping_components/MallCard";
+import FirstMall from "~/components/shopping_components/FirstMall";
 import FormAjoutMall from "~/components/shopping_components/FormAjoutMall";
 import FormEditMall from "~/components/shopping_components/FormEditMall";
 import type { MallBase } from "~/types/mall";
@@ -14,6 +19,7 @@ export function meta() {
 }
 
 export default function ShoppingMalls() {
+    const reportError = useActionError();
     const [malls, setMalls] = useState<MallBase[]>([]);
     const [status, setStatus] = useState<"idle" | "loading" | "loaded" | "error">("idle");
 
@@ -60,17 +66,14 @@ export default function ShoppingMalls() {
                 await apiClient.delete(`/malls/delete/${id}`);
                 setRefreshIndex((v) => v + 1);
             } catch (e) {
-                const detail = axios.isAxiosError(e)
-                    ? (e.response?.data as any)?.detail
-                    : undefined;
                 const statusCode = axios.isAxiosError(e) ? e.response?.status : undefined;
 
                 const fallback =
                     statusCode === 409 || statusCode === 400
                         ? "Impossible de supprimer ce magasin car il est utilisé."
-                        : "Une erreur est survenue lors de la suppression du magasin.";
+                        : "Impossible de supprimer ce magasin.";
 
-                alert(typeof detail === "string" && detail.trim() ? detail : fallback);
+                reportError(apiErrorMessage(e, fallback));
             }
         })();
     };
@@ -84,11 +87,11 @@ export default function ShoppingMalls() {
                 const r = await apiClient.get<MallBase[]>("/malls/all", {
                     signal: controller.signal,
                 });
-                setMalls(Array.isArray(r.data) ? r.data : []);
+                if (!Array.isArray(r.data)) throw new Error("Liste des magasins invalide");
+                setMalls(r.data);
                 setStatus("loaded");
             } catch (e) {
                 if (axios.isAxiosError(e) && e.code === "ERR_CANCELED") return;
-                console.error("Failed to fetch malls", e);
                 setMalls([]);
                 setStatus("error");
             }
@@ -104,15 +107,19 @@ export default function ShoppingMalls() {
     }, [malls]);
 
     const filteredMalls = useMemo(() => {
-        const q = searchQuery.trim().toLowerCase();
-        if (!q) return sortedMalls;
-        return sortedMalls.filter((m) => (m.name ?? "").toLowerCase().includes(q));
+        return searchCatalog(sortedMalls, searchQuery, item => item.name ?? "");
     }, [sortedMalls, searchQuery]);
 
     return (
         <div className="pt-4 md:px-4 md:max-w-3/4 xxl:max-w-2/3 mx-auto">
             <div className="card bg-base-300 shadow-xl">
                 <div className="card-body gap-4">
+                    {status === "loaded" && malls.length === 0 ? (
+                        <>
+                            <h2 className="card-title">Magasins de la maison</h2>
+                            <FirstMall onAdd={handleOpenAdd} />
+                        </>
+                    ) : <>
                     <div className="flex items-center justify-between gap-3">
                         <h2 className="card-title">Liste des magasins</h2>
 
@@ -153,7 +160,7 @@ export default function ShoppingMalls() {
                             Chargement…
                         </p>
                     ) : status === "error" ? (
-                        <p className="text-sm text-error">Indisponible</p>
+                        <ErrorNotice message="Impossible de charger les magasins." onRetry={() => setRefreshIndex(n => n + 1)} />
                     ) : filteredMalls.length === 0 ? (
                         <p className="text-sm opacity-70 text-center">
                             {searchQuery.trim()
@@ -172,12 +179,13 @@ export default function ShoppingMalls() {
                             ))}
                         </div>
                     )}
+                    </>}
                 </div>
             </div>
 
             <dialog ref={addDialogRef} className="modal" tabIndex={-1}>
                 <div className="modal-box w-11/12 max-w-none sm:max-w-2xl max-h-[90dvh] sm:max-h-[calc(100vh-6rem)] overflow-y-auto overscroll-contain px-3 sm:px-6 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:pt-6 sm:pb-6 rounded-3xl">
-                    <FormAjoutMall onDone={() => setRefreshIndex((v) => v + 1)} />
+                    <FormAjoutMall onDone={() => { setSearchQuery(""); setRefreshIndex((v) => v + 1); }} />
                 </div>
             </dialog>
 

@@ -1,3 +1,6 @@
+import { ErrorNotice, FieldError } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
+import { foldText as normalize, searchProducts } from "~/tools/catalogSearch";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { capitalizeAllWords, capitalizeFirstLetter } from "~/tools/formater";
@@ -14,12 +17,6 @@ type FormValues = {
     productQuery: string;
 };
 
-const normalize = (s: string) =>
-    s
-        .trim()
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "");
 const safeTrim = (s: unknown) => (typeof s === "string" ? s.trim() : "");
 
 export default function FormAjoutRecurrence({
@@ -83,14 +80,8 @@ export default function FormAjoutRecurrence({
     const productQuery = watch("productQuery");
 
     const filteredProducts = useMemo(() => {
-        const q = normalize(productQuery ?? "");
-        if (!q) return availableProducts.slice(0, 3);
-
-        const list = availableProducts.filter((product) =>
-            normalize(product.name).includes(q),
-        );
-        list.sort((a, b) => a.name.localeCompare(b.name));
-        return list.slice(0, 3);
+        const query = productQuery?.trim() ?? "";
+        return query ? searchProducts(availableProducts, query, 3) : availableProducts.slice(0, 3);
     }, [availableProducts, productQuery]);
 
     const submit = handleSubmit(async () => {
@@ -107,13 +98,8 @@ export default function FormAjoutRecurrence({
             setSelectedProduct(null);
             setProductMenuOpen(false);
             closeDialog();
-        } catch (e: any) {
-            const detail = e?.response?.data?.detail;
-            setSubmitError(
-                typeof detail === "string" && detail.trim()
-                    ? detail
-                    : "Impossible d’ajouter la récurrence.",
-            );
+        } catch (e) {
+            setSubmitError(apiErrorMessage(e, "Impossible d’ajouter la récurrence."));
         }
     });
 
@@ -242,9 +228,7 @@ export default function FormAjoutRecurrence({
                             ) : null}
                         </div>
                         {errors.productQuery ? (
-                            <span className="text-error text-sm mt-1">
-                                {String(errors.productQuery.message)}
-                            </span>
+                            <FieldError message={errors.productQuery.message} />
                         ) : null}
                     </div>
 
@@ -275,9 +259,7 @@ export default function FormAjoutRecurrence({
                 </section>
 
                 {submitError ? (
-                    <div className="alert alert-error">
-                        <span>{submitError}</span>
-                    </div>
+                    <ErrorNotice message={submitError} />
                 ) : null}
 
                 <div className="flex items-center justify-end gap-3">

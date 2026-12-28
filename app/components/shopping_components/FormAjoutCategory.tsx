@@ -1,3 +1,5 @@
+import { ErrorNotice, FieldError } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 
@@ -61,13 +63,8 @@ export default function FormAjoutCategory({
             await onSubmit({ name });
             reset(defaultValues);
             closeDialog();
-        } catch (e: any) {
-            const detail = e?.response?.data?.detail;
-            setSubmitError(
-                typeof detail === "string" && detail.trim()
-                    ? detail
-                    : "Impossible d’ajouter la catégorie.",
-            );
+        } catch (e) {
+            setSubmitError(apiErrorMessage(e, "Impossible d’ajouter la catégorie."));
         }
     });
 
@@ -100,17 +97,13 @@ export default function FormAjoutCategory({
                             })}
                         />
                         {errors.name ? (
-                            <p className="text-sm text-error mt-1">
-                                {String(errors.name.message)}
-                            </p>
+                            <FieldError message={errors.name.message} />
                         ) : null}
                     </div>
                 </section>
 
                 {submitError ? (
-                    <div className="alert alert-error">
-                        <span>{submitError}</span>
-                    </div>
+                    <ErrorNotice message={submitError} />
                 ) : null}
 
                 <div className="flex items-center justify-end gap-3">

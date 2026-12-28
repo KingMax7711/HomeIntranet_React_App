@@ -1,8 +1,11 @@
+import { ErrorNotice, FieldError } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
 import { apiClient } from "~/api/apiClient";
 import axios from "axios";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useShoppingListStore } from "~/stores/shopping_list";
+import { normalizeSearchText, resolveCategory, searchProducts, smartNameSearch } from "~/tools/catalogSearch";
 import {
     capitalizeFirstLetter,
     capitalizeAllWords,
@@ -27,18 +30,14 @@ type FormValues = {
     categoryName: string;
     defaultPrice?: number | null;
     comment: string;
+    fridgeProduct: boolean;
     quantity: number;
     inPromotion: boolean;
     needCoupons: boolean;
     articleComment: string | null;
 };
 
-const normalize = (s: string) =>
-    s
-        .trim()
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "");
+const normalize = normalizeSearchText;
 const safeTrim = (s: unknown) => (typeof s === "string" ? s.trim() : "");
 
 const endpointAllProducts = "/shopping_list_globals/all_products_lite";
@@ -69,6 +68,7 @@ export default function FormAjoutArticle() {
         categoryName: "",
         defaultPrice: null,
         comment: "",
+        fridgeProduct: false,
         quantity: 1,
         inPromotion: false,
         needCoupons: false,
@@ -95,7 +95,7 @@ export default function FormAjoutArticle() {
                 );
             } catch (e) {
                 if (axios.isAxiosError(e) && e.code === "ERR_CANCELED") return;
-                console.error("Error fetching products/categories", e);
+                setSubmitError(apiErrorMessage(e, "Impossible de charger le catalogue."));
             }
         })();
 
@@ -147,19 +147,13 @@ export default function FormAjoutArticle() {
     };
 
     const filteredProducts = useMemo(() => {
-        const q = normalize(productQuery ?? "");
-        if (!q) return [];
-        const list = products.filter((p) => normalize(p.name).includes(q));
-        list.sort((a, b) => a.name.localeCompare(b.name));
-        return list.slice(0, 8);
+        return searchProducts(products, productQuery ?? "", 10);
     }, [products, productQuery]);
 
     const filteredCategories = useMemo(() => {
-        const q = normalize(categoryName ?? "");
-        if (!q) return [];
-        const list = categories.filter((c) => normalize(c.name).includes(q));
-        list.sort((a, b) => a.name.localeCompare(b.name));
-        return list.slice(0, 8);
+        return smartNameSearch(categories, categoryName ?? "", {
+            limit: 10,
+        });
     }, [categories, categoryName]);
 
     const closeDialog = () => {
@@ -188,20 +182,14 @@ export default function FormAjoutArticle() {
         }
 
         const categoryTrim = safeTrim(values.categoryName);
-        const resolvedCategory = categoryTrim
-            ? categories.find((c) => normalize(c.name) === normalize(categoryTrim))
-            : undefined;
-        const categoryPayload = categoryTrim
-            ? resolvedCategory
-                ? resolvedCategory.id
-                : { name: categoryTrim }
-            : null;
+        const categoryPayload = resolveCategory(categories, categoryTrim);
 
         const productPayload = selectedProduct
             ? selectedProduct.id
             : {
                   name,
                   category_id: categoryPayload,
+                  fridge_product: !!values.fridgeProduct,
                   default_price:
                       typeof values.defaultPrice === "number" &&
                       !Number.isNaN(values.defaultPrice)
@@ -228,14 +216,7 @@ export default function FormAjoutArticle() {
             setCategoryMenuOpen(false);
             closeDialog();
         } catch (e) {
-            const detail = axios.isAxiosError(e)
-                ? (e.response?.data as any)?.detail
-                : undefined;
-            setSubmitError(
-                typeof detail === "string" && detail.trim()
-                    ? detail
-                    : "Impossible d’ajouter l’article.",
-            );
+            setSubmitError(apiErrorMessage(e, "Impossible d’ajouter l’article."));
         }
     });
 
@@ -276,6 +257,7 @@ export default function FormAjoutArticle() {
                                     resetField("categoryName");
                                     resetField("defaultPrice");
                                     resetField("comment");
+                                    resetField("fridgeProduct");
                                     resetField("articleComment");
                                     setCategoryMenuOpen(false);
                                 }}
@@ -349,6 +331,7 @@ export default function FormAjoutArticle() {
                                                     >
                                                         <span className="font-medium">
                                                             {p.name}
+                                                            {p.category && <span className="block text-xs font-normal opacity-70">{p.category}</span>}
                                                         </span>
                                                     </button>
                                                 </li>
@@ -368,9 +351,7 @@ export default function FormAjoutArticle() {
                             ) : null}
                         </div>
                         {errors.productQuery ? (
-                            <span className="text-error text-sm mt-1">
-                                {String(errors.productQuery.message)}
-                            </span>
+                            <FieldError message={errors.productQuery.message} />
                         ) : null}
                     </div>
 
@@ -389,7 +370,11 @@ export default function FormAjoutArticle() {
                             <div className="mt-2">
                                 <span className="text-sm text-warning italic">
                                     Ce produit est déjà dans la liste.{" "}
-                                    <button type="button" className="link" onClick={closeDialog}>
+                                    <button
+                                        type="button"
+                                        className="link"
+                                        onClick={closeDialog}
+                                    >
                                         Annuler ?
                                     </button>
                                 </span>
@@ -540,9 +525,7 @@ export default function FormAjoutArticle() {
                                         />
                                     </div>
                                     {errors.defaultPrice ? (
-                                        <p className="text-sm text-error mt-1">
-                                            {String(errors.defaultPrice.message)}
-                                        </p>
+                                        <FieldError message={errors.defaultPrice.message} />
                                     ) : null}
                                 </div>
 
@@ -555,6 +538,19 @@ export default function FormAjoutArticle() {
                                         placeholder=""
                                         {...register("comment")}
                                     />
+                                </div>
+
+                                <div className="form-control md:col-span-2 mt-1">
+                                    <label className="label cursor-pointer justify-start gap-3">
+                                        <input
+                                            type="checkbox"
+                                            className="checkbox"
+                                            {...register("fridgeProduct")}
+                                        />
+                                        <span className="label-text">
+                                            Produit a conserver au frigo ?
+                                        </span>
+                                    </label>
                                 </div>
                             </div>
                         )}
@@ -605,9 +601,7 @@ export default function FormAjoutArticle() {
                                 </div>
                             </div>
                             {errors.quantity ? (
-                                <p className="text-sm text-error mt-1">
-                                    {String(errors.quantity.message)}
-                                </p>
+                                <FieldError message={errors.quantity.message} />
                             ) : null}
                         </div>
 
@@ -626,9 +620,7 @@ export default function FormAjoutArticle() {
                                 placeholder="Ajouter un commentaire..."
                             />
                             {errors.articleComment ? (
-                                <p className="text-sm text-error mt-1">
-                                    {String(errors.articleComment.message)}
-                                </p>
+                                <FieldError message={errors.articleComment.message} />
                             ) : null}
                         </div>
                         <div className="form-control mt-3">
@@ -657,9 +649,7 @@ export default function FormAjoutArticle() {
                 </section>
 
                 {submitError ? (
-                    <div className="alert alert-error">
-                        <span>{submitError}</span>
-                    </div>
+                    <ErrorNotice message={submitError} />
                 ) : null}
 
                 <div className="flex items-center justify-end gap-3">

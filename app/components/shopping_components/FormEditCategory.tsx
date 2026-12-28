@@ -1,3 +1,5 @@
+import { ErrorNotice, FieldError } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import type { CategoryBase } from "~/types/category";
@@ -58,13 +60,8 @@ export default function FormEditCategory({
         try {
             await onSubmit(category.id, { name });
             closeDialog();
-        } catch (e: any) {
-            const detail = e?.response?.data?.detail;
-            setSubmitError(
-                typeof detail === "string" && detail.trim()
-                    ? detail
-                    : "Impossible de mettre à jour la catégorie.",
-            );
+        } catch (e) {
+            setSubmitError(apiErrorMessage(e, "Impossible de mettre à jour la catégorie."));
         }
     });
 
@@ -111,17 +108,13 @@ export default function FormEditCategory({
                         })}
                     />
                     {errors.name ? (
-                        <p className="text-sm text-error mt-1">
-                            {String(errors.name.message)}
-                        </p>
+                        <FieldError message={errors.name.message} />
                     ) : null}
                 </div>
             </div>
 
             {submitError ? (
-                <div className="alert alert-error">
-                    <span>{submitError}</span>
-                </div>
+                <ErrorNotice message={submitError} />
             ) : null}
 
             <div className="flex items-center justify-end gap-3">

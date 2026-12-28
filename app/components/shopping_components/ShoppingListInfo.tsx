@@ -1,5 +1,9 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ShoppingListView } from "~/stores/shopping_list";
+import type { MallBase } from "~/types/mall";
+import FirstMall from "./FirstMall";
+import FormAjoutMall from "./FormAjoutMall";
 import {
     formatDateTime,
     capitalizeFirstLetter,
@@ -60,21 +64,30 @@ const formatCurrencyEUR = (value: number) => {
 
 export default function ShoppingListInfo({
     view,
+    starting,
     onStartShopping,
     onCreateFreshList,
     onCreateFromLast,
     selectedMallId,
     mallsList,
+    mallsStatus,
+    onMallCreated,
+    onRetryMalls,
     onMallChange,
 }: {
     view: ShoppingListView | null;
+    starting: boolean;
     onStartShopping: () => void;
     onCreateFreshList: () => void;
     onCreateFromLast: () => void;
     selectedMallId: number | null;
-    mallsList: { id: number; name: string; location?: string | null }[];
+    mallsList: MallBase[];
+    mallsStatus: "idle" | "loading" | "loaded" | "error";
+    onMallCreated: (mall: MallBase) => void;
+    onRetryMalls: () => void;
     onMallChange: (mallId: number | null) => void;
 }) {
+    const mallDialog = useRef<HTMLDialogElement>(null);
     const confirmDialogRef = useRef<HTMLDialogElement>(null);
     const [confirmCountdown, setConfirmCountdown] = useState(0);
 
@@ -116,6 +129,23 @@ export default function ShoppingListInfo({
             <div className="card w-full h-fit bg-base-300 shadow-xl">
                 <div className="card-body gap-5">
                     <h2 className="card-title">Aucune liste de courses</h2>
+                    {mallsStatus === "error" ? (
+                        <ErrorNotice message="Impossible de charger les magasins." onRetry={onRetryMalls} />
+                    ) : mallsStatus !== "loaded" ? (
+                        <p role="status" className="text-sm opacity-70">Chargement des magasins…</p>
+                    ) : mallsList.length === 0 ? (
+                        <>
+                            <FirstMall onAdd={() => mallDialog.current?.showModal()} />
+                            <dialog ref={mallDialog} className="modal" aria-label="Ajouter un magasin">
+                                <div className="modal-box max-h-[90dvh] w-11/12 max-w-2xl overflow-y-auto rounded-3xl p-4 sm:p-6">
+                                    <FormAjoutMall onDone={mall => {
+                                        mallDialog.current?.close();
+                                        onMallCreated(mall);
+                                    }} />
+                                </div>
+                            </dialog>
+                        </>
+                    ) : <>
                     <p className="text-sm opacity-70">
                         Aucune liste de courses n'est actuellement active. <br />
                         {"\n"}
@@ -178,6 +208,7 @@ export default function ShoppingListInfo({
                             Importer la dernière liste
                         </button>
                     </div>
+                    </>}
                 </div>
             </div>
         );
@@ -238,12 +269,13 @@ export default function ShoppingListInfo({
                     <button
                         type="button"
                         className="btn btn-primary w-full"
+                        disabled={starting || view.status !== "preparation"}
                         onClick={() => {
                             setConfirmCountdown(3);
                             confirmDialogRef.current?.showModal();
                         }}
                     >
-                        Démarrer les courses
+                        {starting ? "Vérification de la liste…" : "Démarrer les courses"}
                     </button>
                 </div>
             </div>
@@ -264,7 +296,7 @@ export default function ShoppingListInfo({
                             <button
                                 type="button"
                                 className="btn btn-primary flex-1"
-                                disabled={confirmCountdown > 0}
+                                disabled={starting || confirmCountdown > 0}
                                 onClick={() => {
                                     confirmDialogRef.current?.close();
                                     onStartShopping();

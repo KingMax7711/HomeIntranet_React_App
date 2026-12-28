@@ -1,4 +1,5 @@
-import axios from "axios";
+import { ErrorNotice, FieldError } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { apiClient } from "~/api/apiClient";
@@ -70,14 +71,7 @@ export default function FormEditMall({ mall, onDone }: Props) {
             await onDone?.();
             closeDialog();
         } catch (e) {
-            const detail = axios.isAxiosError(e)
-                ? (e.response?.data as any)?.detail
-                : undefined;
-            setSubmitError(
-                typeof detail === "string" && detail.trim()
-                    ? detail
-                    : "Impossible de mettre à jour le magasin.",
-            );
+            setSubmitError(apiErrorMessage(e, "Impossible de mettre à jour le magasin."));
         }
     });
 
@@ -123,9 +117,7 @@ export default function FormEditMall({ mall, onDone }: Props) {
                             })}
                         />
                         {errors.name ? (
-                            <p className="text-sm text-error mt-1">
-                                {String(errors.name.message)}
-                            </p>
+                            <FieldError message={errors.name.message} />
                         ) : null}
                     </div>
 
@@ -146,9 +138,7 @@ export default function FormEditMall({ mall, onDone }: Props) {
             </div>
 
             {submitError ? (
-                <div className="alert alert-error">
-                    <span>{submitError}</span>
-                </div>
+                <ErrorNotice message={submitError} />
             ) : null}
 
             <div className="flex items-center justify-end gap-3">

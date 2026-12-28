@@ -1,5 +1,6 @@
 import type { ShoppingListItemDetailed } from "~/stores/shopping_list";
-import type { User } from "~/types/domain";
+import type { HouseMember } from "~/types/domain";
+import StorageBadge from "~/components/shopping_components/StorageBadge";
 import {
     capitalizeAllWords,
     capitalizeFirstLetter,
@@ -52,7 +53,7 @@ export default function ShoppingListInProgressItemCard({
     item: ShoppingListItemDetailed;
     onEdit: (item: ShoppingListItemDetailed) => void;
     onDelete: (item: ShoppingListItemDetailed) => void;
-    members: User[];
+    members: HouseMember[];
     isBusy?: boolean;
     onAssignUser: (item: ShoppingListItemDetailed, userId: number) => void;
     onSetStatus: (
@@ -83,10 +84,13 @@ export default function ShoppingListInProgressItemCard({
             <div className={`px-5 py-4 sm:px-5 sm:py-3 ${meta.headerClass}`}>
                 <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                        <h3 className="font-semibold leading-tight truncate text-lg sm:text-base md:text-lg">
+                        <h3 className="font-semibold leading-tight truncate text-lg sm:text-base md:text-lg flex items-center gap-1">
                             {name}
                         </h3>
-                        <p className="text-sm opacity-80 truncate">{category}</p>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                            {item.product?.fridge_product && <StorageBadge destination="fridge" />}
+                            <p className="text-sm opacity-80 truncate">{category}</p>
+                        </div>
                         <p className="text-xs opacity-50">Ajouté par : {added_by_user}</p>
                     </div>
                     <div className="flex flex-col items-end gap-2 shrink-0">

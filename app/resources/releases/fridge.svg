@@ -1,0 +1,76 @@
+<svg viewBox="0 0 330 170" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="sun" x1="0" y1="0" x2="1" y2="1">
+<stop stop-color="#ffdc72"/>
+<stop offset="1" stop-color="#ff941d"/>
+</linearGradient>
+<linearGradient id="aqua" x1="0" y1="0" x2="1" y2="1">
+<stop stop-color="#59e2ce"/>
+<stop offset="1" stop-color="#0a9c92"/>
+</linearGradient>
+<linearGradient id="lid" x1="0" y1="0" x2="1" y2="1">
+<stop stop-color="#d2fff5"/>
+<stop offset="1" stop-color="#61dbc6"/>
+</linearGradient>
+<linearGradient id="red" x1="0" y1="0" x2="1" y2="1">
+<stop stop-color="#ff936c"/>
+<stop offset="1" stop-color="#f3454c"/>
+</linearGradient>
+<filter id="shadow" x="-60%" y="-70%" width="220%" height="260%">
+<feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#273b99" flood-opacity=".17"/>
+</filter>
+</defs>
+<ellipse cx="165" cy="152" rx="91" ry="7" fill="#aadfd5"/>
+<ellipse cx="166" cy="152" rx="55" ry="4" fill="#7dcabf"/>
+<g transform="translate(131 145) scale(0.65 0.65)" >
+<path d="M2 0 Q-62 -40 -51 -60 Q-40 -76 -11 -31 Q-24 -84 -7 -88 Q12 -94 13 -33 Q27 -65 41 -52 Q54 -39 12 0" fill="url(#aqua)" />
+<path d="M7 0L-3 -67M2 -14L-36 -48M6 -11L31 -42" fill="none" stroke="#098176" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g transform="translate(207 146) scale(-0.49 0.49)" >
+<path d="M2 0 Q-62 -40 -51 -60 Q-40 -76 -11 -31 Q-24 -84 -7 -88 Q12 -94 13 -33 Q27 -65 41 -52 Q54 -39 12 0" fill="url(#aqua)" />
+<path d="M7 0L-3 -67M2 -14L-36 -48M6 -11L31 -42" fill="none" stroke="#098176" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<rect x="127" y="140" width="12" height="14" rx="4" fill="#25556c"/>
+<rect x="195" y="140" width="11" height="14" rx="4" fill="#25556c"/>
+<rect x="118" y="17" width="96" height="132" rx="13" fill="#12877f"/>
+<rect x="120" y="17" width="94" height="129" rx="12" fill="url(#aqua)"/>
+<rect x="117" y="17" width="83" height="130" rx="12" fill="#27b7a9"/>
+<rect x="117" y="16" width="82" height="45" rx="11" fill="url(#lid)"/>
+<rect x="117" y="65" width="82" height="81" rx="10" fill="url(#lid)"/>
+<path d="M121 63H212" fill="none" stroke="#096c6f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M122 44V29Q122 21 131 21H180 M122 123V75" fill="none" stroke="#defff9" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="130" y="34" width="6" height="18" rx="3" fill="#127776"/>
+<rect x="130" y="75" width="6" height="26" rx="3" fill="#127776"/>
+<rect x="164" y="29" width="23" height="4" rx="2" fill="#36ac9e"/>
+<g transform="translate(172 97) rotate(10)" filter="url(#shadow)">
+<rect x="-13" y="-16" width="26" height="31" rx="2" fill="#fff"/>
+<path d="M-8 -5H8M-8 1H5M-8 7H2" fill="none" stroke="#a5b7e7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="1" cy="-15" rx="4.6" ry="4.6" fill="#ff7468"/>
+</g>
+<g transform="translate(215 136) scale(1.37)" >
+<g transform="translate(0 0)" >
+<path d="M0 -9C-24 -20 -20 16 -4 13Q0 12 4 13C18 14 24 -19 0 -9" fill="url(#red)" />
+<path d="M0 -9L-3 -18" fill="none" stroke="#69482f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1 -9Q1 -20 13 -19Q13 -10 1 -9" fill="#16a070" />
+<path d="M-10 -3L-11 0" fill="none" stroke="#ffb094" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+<g transform="translate(111 136) rotate(-30)" >
+<path d="M-10 -8C-13 -21 16 -19 11 -7L2 17Q0 20 -2 17Z" fill="url(#sun)" />
+<path d="M-4 -14L-8 -24M0 -16L1 -29M4 -15L10 -22" fill="none" stroke="#12ac79" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-7 -5H1M4 3H7" fill="none" stroke="#f48036" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g transform="translate(78 66) scale(1)">
+<path d="M0 -11Q1 -1 10 0Q1 1 0 11Q-1 1 -10 0Q-1 -1 0 -11" fill="#41c2b0" />
+</g>
+<g transform="translate(248 44) scale(0.8)">
+<path d="M0 -11Q1 -1 10 0Q1 1 0 11Q-1 1 -10 0Q-1 -1 0 -11" fill="#2cb895" />
+</g>
+<g transform="translate(226 23) scale(0.5)">
+<path d="M0 -11Q1 -1 10 0Q1 1 0 11Q-1 1 -10 0Q-1 -1 0 -11" fill="#ffaf39" />
+</g>
+<ellipse cx="91" cy="97" rx="3" ry="3" fill="#fff"/>
+<ellipse cx="248" cy="86" rx="3" ry="3" fill="#73d3b6"/>
+<ellipse cx="107" cy="33" rx="3" ry="3" fill="#fff"/>
+<path d="M90 42L83 38 M97 33L94 26" fill="none" stroke="#2ca999" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

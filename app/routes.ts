@@ -3,6 +3,8 @@ import { type RouteConfig, index, route, layout } from "@react-router/dev/routes
 export default [
     layout("routes/protected/layout.tsx", [
         index("routes/protected/home.tsx"),
+        route("notifications", "routes/protected/notifications.tsx"),
+        route("whats_new", "routes/protected/whats_new.tsx"),
         route("settings", "routes/protected/settings.tsx"),
         layout("routes/protected/shopping/layout.tsx", [
             route("shopping_home", "routes/protected/shopping/shopping_home.tsx"),
@@ -26,6 +28,9 @@ export default [
         ]),
         layout("routes/protected/tasks/layout.tsx", [
             route("task_home", "routes/protected/tasks/task_home.tsx"),
+        ]),
+        layout("routes/protected/fridge/layout.tsx", [
+            route("fridge_home", "routes/protected/fridge/fridge_home.tsx"),
         ]),
     ]),
     layout("routes/auth/layout.tsx", [

@@ -1,3 +1,4 @@
+import { smartNameSearch } from "~/tools/catalogSearch";
 import { useMemo, useState } from "react";
 import {
     capitalizeAllWords,
@@ -11,6 +12,7 @@ type ProductLite = {
     default_price?: number | null;
     comment?: string | null;
     category?: string | null;
+    fridge_product?: boolean;
 };
 
 type CategoryLite = {
@@ -18,12 +20,6 @@ type CategoryLite = {
     name: string;
 };
 
-const normalize = (value: string) =>
-    value
-        .trim()
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "");
 const safeTrim = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
 export type ImportedItemView = {
@@ -40,6 +36,7 @@ export type ImportedItemView = {
         categoryName: string;
         defaultPrice: string;
         comment: string;
+        fridgeProduct: boolean;
         quantity: number;
         articleComment: string;
         inPromotion: boolean;
@@ -57,6 +54,7 @@ export default function ImportedProductCard({
     onCategoryChange,
     onDefaultPriceChange,
     onCommentChange,
+    onFridgeProductChange,
     onQuantityChange,
     onArticleCommentChange,
     onInPromotionChange,
@@ -76,6 +74,7 @@ export default function ImportedProductCard({
     onCategoryChange: (value: string) => void;
     onDefaultPriceChange: (value: string) => void;
     onCommentChange: (value: string) => void;
+    onFridgeProductChange: (checked: boolean) => void;
     onQuantityChange: (value: number) => void;
     onArticleCommentChange: (value: string) => void;
     onInPromotionChange: (checked: boolean) => void;
@@ -91,14 +90,7 @@ export default function ImportedProductCard({
     const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
 
     const filteredCategories = useMemo(() => {
-        const query = normalize(item.draft.categoryName ?? "");
-        if (!query) return [];
-
-        const list = categories.filter((category) =>
-            normalize(category.name).includes(query),
-        );
-        list.sort((a, b) => a.name.localeCompare(b.name));
-        return list.slice(0, 8);
+        return smartNameSearch(categories, item.draft.categoryName ?? "");
     }, [categories, item.draft.categoryName]);
 
     const productBadgeLabel = isMatched ? "Existant" : "Nouveau";
@@ -443,6 +435,25 @@ export default function ImportedProductCard({
                                                 onCommentChange(event.target.value)
                                             }
                                         />
+                                    </div>
+
+                                    <div className="form-control md:col-span-2 mt-1">
+                                        <label className="label cursor-pointer justify-start gap-3">
+                                            <input
+                                                type="checkbox"
+                                                className="checkbox"
+                                                checked={item.draft.fridgeProduct}
+                                                disabled={isLoading}
+                                                onChange={(event) =>
+                                                    onFridgeProductChange(
+                                                        event.target.checked,
+                                                    )
+                                                }
+                                            />
+                                            <span className="label-text">
+                                                Produit a conserver au frigo ?
+                                            </span>
+                                        </label>
                                     </div>
                                 </div>
                             )}

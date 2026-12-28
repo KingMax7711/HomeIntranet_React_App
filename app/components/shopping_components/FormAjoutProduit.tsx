@@ -1,4 +1,6 @@
-import axios from "axios";
+import { ErrorNotice, FieldError } from "~/components/ErrorNotice";
+import { apiErrorMessage } from "~/api/errors";
+import { resolveCategory, smartNameSearch } from "~/tools/catalogSearch";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { apiClient } from "~/api/apiClient";
@@ -14,14 +16,9 @@ type FormValues = {
     categoryName: string;
     defaultPrice?: number;
     comment: string;
+    fridgeProduct: boolean;
 };
 
-const normalize = (s: string) =>
-    s
-        .trim()
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "");
 const safeTrim = (s: unknown) => (typeof s === "string" ? s.trim() : "");
 
 const endpointCreateProduct = "/shopping_list_globals/create_product_custom";
@@ -43,6 +40,7 @@ export default function FormAjoutProduit({
         categoryName: "",
         defaultPrice: undefined,
         comment: "",
+        fridgeProduct: false,
     };
 
     const {
@@ -79,11 +77,7 @@ export default function FormAjoutProduit({
 
     const categoryName = watch("categoryName");
     const filteredCategories = useMemo(() => {
-        const q = normalize(categoryName ?? "");
-        if (!q) return [];
-        const list = categories.filter((c) => normalize(c.name).includes(q));
-        list.sort((a, b) => a.name.localeCompare(b.name));
-        return list.slice(0, 8);
+        return smartNameSearch(categories, categoryName ?? "");
     }, [categories, categoryName]);
 
     const onSubmit = handleSubmit(async (values) => {
@@ -96,19 +90,13 @@ export default function FormAjoutProduit({
         }
 
         const categoryTrim = safeTrim(values.categoryName);
-        const resolvedCategory = categoryTrim
-            ? categories.find((c) => normalize(c.name) === normalize(categoryTrim))
-            : undefined;
-        const categoryPayload = categoryTrim
-            ? resolvedCategory
-                ? resolvedCategory.id
-                : { name: categoryTrim }
-            : null;
+        const categoryPayload = resolveCategory(categories, categoryTrim);
 
         const payload: Record<string, unknown> = {
             name,
             category_id: categoryPayload,
             comment: safeTrim(values.comment),
+            fridge_product: !!values.fridgeProduct,
         };
         if (
             typeof values.defaultPrice === "number" &&
@@ -124,14 +112,7 @@ export default function FormAjoutProduit({
             setCategoryMenuOpen(false);
             closeDialog();
         } catch (e) {
-            const detail = axios.isAxiosError(e)
-                ? (e.response?.data as any)?.detail
-                : undefined;
-            setSubmitError(
-                typeof detail === "string" && detail.trim()
-                    ? detail
-                    : "Impossible d’ajouter le produit.",
-            );
+            setSubmitError(apiErrorMessage(e, "Impossible d’ajouter le produit."));
         }
     });
 
@@ -175,9 +156,7 @@ export default function FormAjoutProduit({
                                 })}
                             />
                             {errors.name ? (
-                                <p className="text-sm text-error mt-1">
-                                    {String(errors.name.message)}
-                                </p>
+                                <FieldError message={errors.name.message} />
                             ) : null}
                         </div>
                         <div className="form-control">
@@ -242,9 +221,7 @@ export default function FormAjoutProduit({
                                 })}
                             />
                             {errors.defaultPrice ? (
-                                <p className="text-sm text-error mt-1">
-                                    {String(errors.defaultPrice.message)}
-                                </p>
+                                <FieldError message={errors.defaultPrice.message} />
                             ) : null}
                         </div>
 
@@ -258,13 +235,24 @@ export default function FormAjoutProduit({
                                 {...register("comment")}
                             />
                         </div>
+
+                        <div className="form-control md:col-span-2 mt-1">
+                            <label className="label cursor-pointer justify-start gap-3">
+                                <input
+                                    type="checkbox"
+                                    className="checkbox"
+                                    {...register("fridgeProduct")}
+                                />
+                                <span className="label-text">
+                                    Produit à conserver au frigo ?
+                                </span>
+                            </label>
+                        </div>
                     </div>
                 </section>
 
                 {submitError ? (
-                    <div className="alert alert-error">
-                        <span>{submitError}</span>
-                    </div>
+                    <ErrorNotice message={submitError} />
                 ) : null}
 
                 <div className="flex items-center justify-end gap-3">

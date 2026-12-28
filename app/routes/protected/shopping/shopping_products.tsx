@@ -1,3 +1,8 @@
+import { ErrorNotice } from "~/components/ErrorNotice";
+import { useActionError } from "~/components/action-errors";
+import { apiErrorMessage } from "~/api/errors";
+import StarterCatalogue from "~/components/shopping_components/StarterCatalogue";
+import { searchProducts } from "~/tools/catalogSearch";
 import type { Route } from "./+types/shopping_products";
 import axios from "axios";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -22,6 +27,7 @@ export function meta({}: Route.MetaArgs) {
 }
 
 export default function ShoppingProducts() {
+    const reportError = useActionError();
     const shoppingList = useShoppingListStore((s) => s.view);
 
     const [products, setProducts] = useState<ProductCatalogItem[]>([]);
@@ -73,7 +79,7 @@ export default function ShoppingProducts() {
     const handleAddToList = (product: ProductCatalogItem) => {
         const listId = shoppingList?.id;
         if (!listId) {
-            alert("Aucune liste de courses active.");
+            reportError("Aucune liste de courses active.");
             return;
         }
 
@@ -101,14 +107,7 @@ export default function ShoppingProducts() {
                 await apiClient.post(endpointRegisterArticle, payload);
                 setAddToListById((prev) => ({ ...prev, [product.id]: "added" }));
             } catch (e) {
-                const detail = axios.isAxiosError(e)
-                    ? (e.response?.data as any)?.detail
-                    : undefined;
-                alert(
-                    typeof detail === "string" && detail.trim()
-                        ? detail
-                        : "Impossible d’ajouter l’article à la liste.",
-                );
+                reportError(apiErrorMessage(e, "Impossible d’ajouter l’article à la liste."));
                 setAddToListById((prev) => ({ ...prev, [product.id]: "idle" }));
             }
         })();
@@ -123,14 +122,7 @@ export default function ShoppingProducts() {
                 await apiClient.delete(`/products/delete/${id}`);
                 setRefreshIndex((v) => v + 1);
             } catch (e) {
-                const detail = axios.isAxiosError(e)
-                    ? (e.response?.data as any)?.detail
-                    : undefined;
-                alert(
-                    typeof detail === "string" && detail.trim()
-                        ? detail
-                        : "Une erreur est survenue lors de la suppression du produit.",
-                );
+                reportError(apiErrorMessage(e, "Impossible de supprimer le produit."));
             }
         })();
     };
@@ -150,7 +142,6 @@ export default function ShoppingProducts() {
                 setStatus("loaded");
             } catch (e) {
                 if (axios.isAxiosError(e) && e.code === "ERR_CANCELED") return;
-                console.error("Failed to fetch products", e);
                 setProducts([]);
                 setCategories([]);
                 setStatus("error");
@@ -172,22 +163,20 @@ export default function ShoppingProducts() {
     }, [products, categories]);
 
     const filteredProducts = useMemo(() => {
-        const q = searchQuery.trim().toLowerCase();
-        if (!q) return sortedProducts;
-        return sortedProducts.filter((p) => (p.name ?? "").toLowerCase().includes(q));
+        return searchProducts(sortedProducts, searchQuery);
     }, [sortedProducts, searchQuery]);
 
     return (
         <div className="pt-4 md:px-4 md:max-w-3/4 xxl:max-w-2/3 mx-auto">
             <div className="card bg-base-300 shadow-xl">
                 <div className="card-body gap-1">
-                    <div className="flex items-center justify-between gap-3">
-                        <h2 className="card-title">Catalogue de produits</h2>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <h2 className="card-title">Articles de la maison</h2>
 
                         <input
                             type="search"
                             className="hidden md:block input input-bordered w-1/4"
-                            placeholder="Rechercher un produit par nom…"
+                            placeholder="Nom ou catégorie…"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                         />
@@ -201,18 +190,21 @@ export default function ShoppingProducts() {
                         </button>
                     </div>
 
+                    <StarterCatalogue empty={status === "loaded" && products.length === 0}
+                        refresh={() => setRefreshIndex(i => i + 1)} />
+
                     <div className="w-full md:hidden mt-3">
                         <div className="form-control flex-1">
                             <input
                                 type="search"
                                 className="input input-bordered input-sm w-full"
-                                placeholder="Rechercher un produit par nom…"
+                                placeholder="Nom ou catégorie…"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                             />
                         </div>
                     </div>
-                    <div className="divider">
+                    <div className={filteredProducts.length ? "divider" : "hidden"}>
                         {capitalizeFirstLetter(
                             filteredProducts[0]?.category || "Sans catégorie",
                         )}
@@ -224,7 +216,7 @@ export default function ShoppingProducts() {
                             Chargement…
                         </p>
                     ) : status === "error" ? (
-                        <p className="text-sm text-error">Indisponible</p>
+                        <ErrorNotice message="Impossible de charger les produits." onRetry={() => setRefreshIndex(n => n + 1)} />
                     ) : filteredProducts.length === 0 ? (
                         <p className="text-sm opacity-70 text-center">
                             {searchQuery.trim()

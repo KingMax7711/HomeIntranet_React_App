@@ -1,3 +1,8 @@
+import { FileUp } from "lucide-react";
+import ShoppingExport from "~/components/shopping_components/export/ShoppingExport";
+import { ErrorNotice } from "~/components/ErrorNotice";
+import { useActionError } from "~/components/action-errors";
+import { apiErrorMessage } from "~/api/errors";
 import type { Route } from "./+types/shopping_home";
 import { useShoppingListStore } from "../../../stores/shopping_list";
 import ShoppingListInfo from "~/components/shopping_components/ShoppingListInfo";
@@ -23,16 +28,19 @@ export function meta({}: Route.MetaArgs) {
 }
 
 export default function ShoppingHome() {
+    const reportError = useActionError();
     const shoppingList = useShoppingListStore((state) => state.view);
     const shoppingListRefresh = useShoppingListStore((state) => state.forceSync);
     const navigate = useNavigate();
 
     const [lastList, setLastList] = useState<ShoppingListView | null>(null);
+    const [lastRetry, setLastRetry] = useState(0);
     const [lastListStatus, setLastListStatus] = useState<
         "idle" | "loading" | "loaded" | "none" | "error"
     >("idle");
 
     const [malls, setMalls] = useState<MallBase[]>([]);
+    const [mallRetry, setMallRetry] = useState(0);
     const [mallsStatus, setMallsStatus] = useState<
         "idle" | "loading" | "loaded" | "error"
     >("idle");
@@ -113,33 +121,51 @@ export default function ShoppingHome() {
         (async () => {
             try {
                 await apiClient.delete(`/shopping_list_items/delete/${idToDelete}`);
-                shoppingListRefresh();
+                void shoppingListRefresh().catch(() => undefined);
             } catch (e) {
-                console.error("Failed to delete item", e);
-                alert("Une erreur est survenue lors de la suppression de l'article.");
+                reportError(apiErrorMessage(e, "Impossible de supprimer l’article."));
             }
         })();
     };
 
-    const handleStartShopping = () => {
-        if (!shoppingList) return;
-        (async () => {
-            try {
-                await apiClient.post(
-                    `/shopping_lists/set_in_progress/${shoppingList.id}`,
-                );
-                shoppingListRefresh();
-                navigate("/shopping_in_progress");
-            } catch (e) {
-                console.error("Failed to start shopping", e);
-                alert("Une erreur est survenue lors du démarrage des courses.");
+    const [starting, setStarting] = useState(false);
+    const [startError, setStartError] = useState("");
+    const startLock = useRef(false);
+
+    const handleStartShopping = async () => {
+        if (!shoppingList || startLock.current) return;
+        startLock.current = true;
+        setStarting(true);
+        setStartError("");
+        const id = shoppingList.id;
+        try {
+            // Le foyer peut avoir changé de liste pendant le compte à rebours.
+            const current = await shoppingListRefresh();
+            if (!current || current.id !== id || current.status === "completed") {
+                setStartError("Cette liste est terminée. Vérifie la liste actuelle avant de démarrer.");
+                return;
             }
-        })();
+            if (current.status === "in_progress") return;
+            await apiClient.post(`/shopping_lists/set_in_progress/${id}`);
+            // La redirection existante attend que le store confirme le statut.
+            await shoppingListRefresh().catch(() => undefined);
+        } catch (error) {
+            const code = axios.isAxiosError(error) ? error.response?.status : undefined;
+            if (code === 409 || code === 400 || code === 404) {
+                setStartError("La liste a changé. Vérifie les courses en cours avant de réessayer.");
+                await shoppingListRefresh().catch(() => undefined);
+            } else {
+                setStartError(apiErrorMessage(error, "Impossible de confirmer le démarrage. Vérifie les courses en cours."));
+            }
+        } finally {
+            startLock.current = false;
+            setStarting(false);
+        }
     };
 
     const handleCreateFreshList = () => {
         if (!selectedMallId) {
-            window.alert("Veuillez sélectionner un magasin avant de créer une liste.");
+            reportError("Choisis un magasin pour créer une liste.");
             return;
         }
         (async () => {
@@ -152,21 +178,16 @@ export default function ShoppingHome() {
                 );
                 const newList = r.data;
                 setSelectedMallId(null);
-                shoppingListRefresh();
+                void shoppingListRefresh().catch(() => undefined);
             } catch (e) {
-                console.error("Failed to create shopping list", e);
-                alert(
-                    "Une erreur est survenue lors de la création de la liste de courses.",
-                );
+                reportError(apiErrorMessage(e, "Impossible de créer la liste de courses."));
             }
         })();
     };
 
     const handleCreateFromLast = () => {
         if (!selectedMallId) {
-            window.alert(
-                "Veuillez sélectionner un magasin avant de créer une liste à partir de la dernière.",
-            );
+            reportError("Choisis un magasin pour reprendre la dernière liste.");
             return;
         }
         (async () => {
@@ -179,12 +200,9 @@ export default function ShoppingHome() {
                 );
                 const newList = r.data;
                 setSelectedMallId(null);
-                shoppingListRefresh();
+                void shoppingListRefresh().catch(() => undefined);
             } catch (e) {
-                console.error("Failed to create shopping list from old", e);
-                alert(
-                    "Une erreur est survenue lors de la création de la liste de courses à partir de la dernière.",
-                );
+                reportError(apiErrorMessage(e, "Impossible de reprendre la dernière liste."));
             }
         })();
     };
@@ -217,7 +235,7 @@ export default function ShoppingHome() {
         })();
 
         return () => controller.abort();
-    }, []);
+    }, [lastRetry]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -228,7 +246,8 @@ export default function ShoppingHome() {
                 const r = await apiClient.get<MallBase[]>("/malls/all", {
                     signal: controller.signal,
                 });
-                setMalls(Array.isArray(r.data) ? r.data : []);
+                if (!Array.isArray(r.data)) throw new Error("Liste des magasins invalide");
+                setMalls(r.data);
                 setMallsStatus("loaded");
             } catch (e) {
                 if (axios.isAxiosError(e) && e.code === "ERR_CANCELED") return;
@@ -238,7 +257,7 @@ export default function ShoppingHome() {
         })();
 
         return () => controller.abort();
-    }, []);
+    }, [mallRetry]);
 
     const lastListCard =
         lastListStatus === "loading" ? (
@@ -255,7 +274,7 @@ export default function ShoppingHome() {
             <div className="card w-full h-full bg-base-300 shadow-xl">
                 <div className="card-body">
                     <h2 className="card-title">Dernière liste</h2>
-                    <p className="text-sm text-error">Indisponible</p>
+                    <ErrorNotice message="Impossible de charger la dernière liste." onRetry={() => setLastRetry(n => n + 1)} />
                 </div>
             </div>
         ) : (
@@ -268,13 +287,22 @@ export default function ShoppingHome() {
         <div className="py-4 md:max-w-3/4 xxl:max-w-2/3 mx-auto">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="flex flex-col gap-6 md:col-span-1">
+                    {startError && <ErrorNotice message={startError} />}
                     <ShoppingListInfo
+                        key={shoppingList?.id ?? "empty"}
+                        starting={starting}
                         view={shoppingList}
                         onStartShopping={handleStartShopping}
                         onCreateFreshList={handleCreateFreshList}
                         onCreateFromLast={handleCreateFromLast}
                         selectedMallId={selectedMallId}
                         mallsList={malls}
+                        mallsStatus={mallsStatus}
+                        onRetryMalls={() => setMallRetry(n => n + 1)}
+                        onMallCreated={mall => {
+                            setMalls([mall]);
+                            setSelectedMallId(mall.id);
+                        }}
                         onMallChange={setSelectedMallId}
                     />
                     <ProductRedirectCard />
@@ -283,9 +311,9 @@ export default function ShoppingHome() {
 
                 <div className="card bg-base-300 shadow-xl md:col-span-2">
                     <div className="card-body gap-4">
-                        <div className="flex items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                             <h2 className="card-title">Articles</h2>
-                            <div className="flex gap-2 flex-row">
+                            <div className="flex flex-wrap gap-2 ml-auto">
                                 <button
                                     type="button"
                                     className="btn btn-neutral btn-soft btn-sm"
@@ -326,16 +354,17 @@ export default function ShoppingHome() {
                             </div>
                         )}
                         <div className="divider mt-4"></div>
-                        <div className="flex justify-end gap-4">
+                        <div className="flex items-center justify-between gap-2">
                             <button
                                 type="button"
-                                className="btn btn-neutral btn-outline"
+                                className="btn btn-neutral btn-outline btn-sm min-h-10"
                                 onClick={() => {
                                     navigate("/shopping_import");
                                 }}
                             >
-                                Importer
+                                <FileUp size={16} />Importer
                             </button>
+                            {shoppingList && <ShoppingExport key={shoppingList.id} list={shoppingList} />}
                         </div>
                     </div>
                 </div>

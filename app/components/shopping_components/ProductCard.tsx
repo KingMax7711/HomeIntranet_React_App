@@ -1,4 +1,5 @@
 import { capitalizeFirstLetter, formatCurrencyEUR } from "~/tools/formater";
+import StorageBadge from "~/components/shopping_components/StorageBadge";
 
 export type ProductCatalogItem = {
     id: number;
@@ -7,6 +8,7 @@ export type ProductCatalogItem = {
     comment?: string | null;
     category?: string | null;
     category_id?: unknown;
+    fridge_product: boolean;
 };
 
 export type Category = {
@@ -66,14 +68,17 @@ export default function ProductCard({
                 <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                         <div className="flex items-center gap-2 min-w-0">
-                            <h3 className="font-semibold leading-tight truncate">
+                            <h3 className="font-semibold leading-tight truncate flex items-center gap-1">
                                 {name}
                             </h3>
                             <span className="hidden md:block badge badge-ghost badge-outline badge-sm opacity-70 shrink-0">
                                 #{product.id}
                             </span>
                         </div>
-                        <p className="text-sm opacity-70 truncate">{category}</p>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                            {product.fridge_product && <StorageBadge destination="fridge" />}
+                            <p className="text-sm opacity-70 truncate">{category}</p>
+                        </div>
                     </div>
 
                     <div className="flex flex-col md:flex-row md:items-center gap-2 shrink-0">
