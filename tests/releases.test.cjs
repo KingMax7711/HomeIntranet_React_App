@@ -20,8 +20,16 @@ const version = load("version");
 const catalog = load("catalog", { "./version": version });
 const { published, releaseNotes } = load("index", { "./catalog": catalog });
 const { nextRelease } = load("next");
-// Conserver les tests de la visite 1.2.0 après son passage dans les archives.
-const fridgeRelease = releaseNotes("1.2.0").current ?? nextRelease;
+const { current: fridgeRelease, history: fridgeHistory } = releaseNotes("1.2.0");
+
+test("La 1.2.0 déclenche sa propre visite et conserve les cinq versions précédentes", () => {
+    assert.equal(fridgeRelease?.version, "1.2.0");
+    assert.equal(catalog.announcement(fridgeRelease), "discovery");
+    assert.deepEqual(fridgeHistory.map(item => item.version),
+        ["1.1.3", "1.1.1", "1.1.0", "1.0.1", "1.0.0"]);
+    assert.ok(fridgeRelease.changes.some(change => change.id === "leclerc-import"));
+    assert.deepEqual(releaseNotes("1.2.0-rc.1"), { current: undefined, history: [] });
+});
 
 if (process.env.NESTBOARD_RELEASE !== undefined) {
     test("La version prévue pour le déploiement possède une fiche publiée", () => {
