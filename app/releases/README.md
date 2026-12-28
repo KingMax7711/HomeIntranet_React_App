@@ -10,14 +10,13 @@ Le profil authentifié fournit `app_version` à partir de `APP_VERSION`. Le foot
 4. Importer la constante dans `index.ts` et l’ajouter en tête de `published` (ordre décroissant). Vérifier les destinations dans `catalog.ts`, puis exécuter `node --test tests/releases.test.cjs` et `npm run typecheck`.
 5. Livrer le frontend qui contient les notes et utiliser le même numéro dans `APP_VERSION` côté API. Aucune variable supplémentaire à renseigner dans le frontend.
 
-### Livraison prévue pour la 1.2.0
+### Version 1.2.0 du 28 décembre 2026
 
-Tant que la date est inconnue, conserver « Des courses au frigo » dans `next.ts`. Le jour de la livraison, avant la fusion de la release vers `main`, effectuer les étapes ci-dessus avec `1.2.0.ts`, `release1_2_0`, `version: "1.2.0"` et la date réelle. Garder les trois étapes `shared-fridge`, `push` et `shopping-export`. Une fois le contenu archivé, laisser dans `next.ts` les deux lignes suivantes en attendant le prochain brouillon.
+La fiche [Des courses au frigo](1.2.0.ts) figure en tête du [catalogue](index.ts). Elle contient 19 changements, dont le nouvel import E.Leclerc, les invitations à usage unique et la reconnexion. La visite conserve les étapes `shared-fridge`, `push` et `shopping-export`. La date correspond au jour prévu pour la sortie. Si la livraison est décalée, ajuster la date de la fiche avant la fusion.
 
-```ts
-import type { ReleaseContent } from "./catalog";
-export const nextRelease: ReleaseContent | null = null;
-```
+Pour tester la visite réelle sur la branche de release, utiliser une API de test avec `APP_VERSION=1.2.0` et ouvrir une nouvelle session. Un compte ayant vu `preview` peut encore découvrir la 1.2.0. Si l’API annonce toujours la 1.1.3, cette version reste affichée et les nouveautés de la 1.2.0 restent masquées.
+
+Après archivage, laisser `nextRelease` à `null` dans [next.ts](next.ts) jusqu’au prochain brouillon.
 
 Depuis la racine du frontend sous PowerShell, contrôler la présence de la fiche dans le catalogue publié.
 
@@ -31,11 +30,11 @@ try {
 }
 ```
 
-Ce contrôle facultatif de préparation échoue tant que la fiche reste en aperçu. Ne pas ajouter cette variable de test aux fichiers d’environnement. Vérifier ensuite le build de production avec une API de test en `1.2.0` et un compte neuf. Attendre le tour de découverte à l’accueil, les 16 changements et les cinq fiches précédentes dans l’historique. Une consultation de `preview` ne vaut pas consultation de `1.2.0`.
+Ce contrôle échoue si la fiche manque au catalogue. Garder la variable de test hors des fichiers d’environnement. Vérifier ensuite le build de production avec un compte neuf. Attendre le tour à l’accueil, les 19 changements et les cinq fiches précédentes dans l’historique.
 
 ## Aperçu et historique
 
-Sur le serveur de développement, la page protégée `/whats_new` prévisualise `next.ts` avec le badge « Aperçu » et affiche toutes les versions stables archivées. L’accueil de développement permet de tester l’ouverture automatique avec cette même clé `preview`. Une progression déjà enregistrée empêche une nouvelle ouverture automatique. Le build de production exclut le brouillon.
+Lorsqu’un brouillon existe, sur le serveur de développement, la page protégée `/whats_new` prévisualise `next.ts` avec le badge « Aperçu » et affiche toutes les versions stables archivées. L’accueil de développement permet de tester l’ouverture automatique avec cette même clé `preview`. Une progression déjà enregistrée empêche une nouvelle ouverture automatique. Le build de production exclut le brouillon.
 
 Les cinq premières fiches reprennent les changements entre les tags stables du frontend, de `v1.0.0` à `v1.1.3`. Les dates correspondent aux commits de ces tags, pas nécessairement au jour de déploiement sur le VPS.
 
