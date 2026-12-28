@@ -2,7 +2,6 @@ import { ErrorNotice } from "~/components/ErrorNotice";
 import { apiErrorMessage } from "~/api/errors";
 import { resolveCategory, importMatch, normalizeSearchText } from "~/tools/catalogSearch";
 import { parseImportText } from "~/tools/shoppingImport";
-import axios from "axios";
 import { useEffect, useMemo, useState } from "react";
 import { apiClient } from "~/api/apiClient";
 import ImportedProductCard from "~/components/shopping_components/shopping_import_component/ImportedProductCard";
@@ -69,15 +68,45 @@ export function meta() {
     ];
 }
 
+function useImportOptions<T>(endpoint: string, errorMessage: string) {
+    const [items, setItems] = useState<T[]>([]);
+    const [revision, setRevision] = useState(0);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        const { signal } = controller;
+
+        async function load() {
+            setLoading(true);
+            setError(null);
+            try {
+                const { data } = await apiClient.get<T[]>(endpoint, { signal });
+                if (!signal.aborted && Array.isArray(data)) setItems(data);
+            } catch (error) {
+                // Une relecture en échec ne doit pas effacer les suggestions déjà disponibles.
+                if (!signal.aborted) setError(apiErrorMessage(error, errorMessage));
+            } finally {
+                if (!signal.aborted) setLoading(false);
+            }
+        }
+
+        void load();
+        return () => controller.abort();
+    }, [endpoint, errorMessage, revision]);
+
+    return { items, loading, error, reload: () => setRevision((value) => value + 1) };
+}
+
 export default function ShoppingImport() {
     const shoppingListId = useShoppingListStore((state) => state.view?.id);
     const forceSyncShoppingList = useShoppingListStore((state) => state.forceSync);
 
     const [importText, setImportText] = useState("");
-    const [products, setProducts] = useState<ProductLite[]>([]);
-    const [categories, setCategories] = useState<CategoryLite[]>([]);
-    const [refetchData, setRefetchData] = useState(0);
-    const [productsLoading, setProductsLoading] = useState(true);
+    const products = useImportOptions<ProductLite>(endpointAllProducts, "Impossible de charger les produits.");
+    const categories = useImportOptions<CategoryLite>(endpointAllCategories, "Impossible de charger les catégories.");
+    const catalogLoading = products.loading || categories.loading;
     const [importedItems, setImportedItems] = useState<ImportedItem[]>([]);
     const [pendingByItemId, setPendingByItemId] = useState<
         Record<number, "catalog" | "list">
@@ -86,40 +115,6 @@ export default function ShoppingImport() {
     const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
     const hasContent = useMemo(() => importText.trim().length > 0, [importText]);
-
-    useEffect(() => {
-        const controller = new AbortController();
-
-        (async () => {
-            setProductsLoading(true);
-            try {
-                const [productsResponse, categoriesResponse] = await Promise.all([
-                    apiClient.get<ProductLite[]>(endpointAllProducts, {
-                        signal: controller.signal,
-                    }),
-                    apiClient.get<CategoryLite[]>(endpointAllCategories, {
-                        signal: controller.signal,
-                    }),
-                ]);
-
-                setProducts(
-                    Array.isArray(productsResponse.data) ? productsResponse.data : [],
-                );
-                setCategories(
-                    Array.isArray(categoriesResponse.data) ? categoriesResponse.data : [],
-                );
-            } catch (error) {
-                if (axios.isAxiosError(error) && error.code === "ERR_CANCELED") return;
-                setProducts([]);
-                setCategories([]);
-                setActionError(apiErrorMessage(error, "Impossible de charger le catalogue."));
-            } finally {
-                setProductsLoading(false);
-            }
-        })();
-
-        return () => controller.abort();
-    }, [refetchData]);
 
     const updateDraft = <K extends keyof ImportedItem["draft"]>(
         itemId: number,
@@ -197,7 +192,7 @@ export default function ShoppingImport() {
         setPendingByItemId((current) => ({ ...current, [item.id]: "catalog" }));
 
         const categoryTrim = safeTrim(item.draft.categoryName);
-        const categoryPayload = resolveCategory(categories, categoryTrim);
+        const categoryPayload = resolveCategory(categories.items, categoryTrim);
 
         const payload: Record<string, unknown> = {
             name,
@@ -245,7 +240,8 @@ export default function ShoppingImport() {
                 }),
             );
 
-            setRefetchData((value) => value + 1);
+            products.reload();
+            if (categoryPayload && typeof categoryPayload === "object") categories.reload();
             setActionSuccess(`Produit “${name}” ajouté au catalogue.`);
         } catch (error) {
             setActionError(apiErrorMessage(error, "Impossible d’ajouter le produit au catalogue."));
@@ -281,7 +277,7 @@ export default function ShoppingImport() {
         setPendingByItemId((current) => ({ ...current, [item.id]: "list" }));
 
         const categoryTrim = safeTrim(item.draft.categoryName);
-        const categoryPayload = resolveCategory(categories, categoryTrim);
+        const categoryPayload = resolveCategory(categories.items, categoryTrim);
 
         const parsedDefaultPrice = Number(item.draft.defaultPrice);
 
@@ -314,6 +310,9 @@ export default function ShoppingImport() {
 
         try {
             await apiClient.post(endpointRegisterArticle, payload);
+            if (!matchedProductId && categoryPayload && typeof categoryPayload === "object") {
+                categories.reload();
+            }
             setImportedItems((current) =>
                 current.filter((currentItem) => currentItem.id !== item.id),
             );
@@ -353,7 +352,7 @@ export default function ShoppingImport() {
         const nextItems: ImportedItem[] = parsedLines.map((entry, index) => {
             const normalizedName = normalizeSearchText(entry.cleanedName);
             const { product, matchOrigin, score, suggestedProduct, suggestionScore } =
-                importMatch(products, normalizedName);
+                importMatch(products.items, normalizedName);
 
             return {
                 id: Date.now() + index,
@@ -425,7 +424,7 @@ export default function ShoppingImport() {
                         <button
                             type="button"
                             className="btn w-full sm:w-auto"
-                            disabled={productsLoading}
+                            disabled={catalogLoading}
                             onClick={() => {
                                 void handlePasteFromClipboard();
                             }}
@@ -436,15 +435,17 @@ export default function ShoppingImport() {
                         <button
                             type="button"
                             className="btn btn-primary w-full sm:w-auto"
-                            disabled={!hasContent || productsLoading}
+                            disabled={!hasContent || catalogLoading}
                             onClick={handleImport}
                         >
-                            {productsLoading
+                            {catalogLoading
                                 ? "Chargement du catalogue..."
                                 : "Importer les articles"}
                         </button>
                     </div>
 
+                    <ErrorNotice message={products.error} onRetry={products.reload} className="mt-2" />
+                    <ErrorNotice message={categories.error} onRetry={categories.reload} className="mt-2" />
                     {actionError ? (
                         <ErrorNotice message={actionError} className="mt-2" />
                     ) : null}
@@ -475,7 +476,7 @@ export default function ShoppingImport() {
                                 <ImportedProductCard
                                     key={item.id}
                                     item={item}
-                                    categories={categories}
+                                    categories={categories.items}
                                     showDivider={false}
                                     isLoading={!!pendingByItemId[item.id]}
                                     canRejectAutoMatch={
