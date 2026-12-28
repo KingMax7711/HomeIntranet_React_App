@@ -4,7 +4,7 @@ import axios from "axios";
 const legacy = new Map([
     ["Identifiants invalides", "E-mail ou mot de passe incorrect."],
     ["Email déja utilisé", "Cette adresse e-mail est déjà utilisée."],
-    ["Invalid invitation code", "Code d’invitation invalide. Vérifie le code et réessaie."],
+    ["Invalid invitation code", "Ce code est invalide, expiré ou déjà utilisé. Demande une nouvelle invitation."],
     ["Current password is incorrect", "Le mot de passe actuel est incorrect."],
     ["New password must be different from current password", "Choisis un mot de passe différent de l’actuel."],
     ["Category already exists", "Cette catégorie existe déjà."],

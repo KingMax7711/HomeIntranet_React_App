@@ -1,17 +1,12 @@
+import { validInvitation, type HouseInvitation } from "~/api/houseInvitations";
 import { ErrorNotice } from "~/components/ErrorNotice";
 import { useLocation } from "react-router";
-import type { User } from "~/types/domain";
+import type { HouseDetailed, User } from "~/types/domain";
 import { apiClient } from "~/api/apiClient";
 import { useState, useEffect } from "react";
 import axios from "axios";
 import { capitalizeAllWords } from "~/tools/formater";
 import { House, Copy } from "lucide-react";
-
-type HouseDetailed = {
-    id: number;
-    name: string;
-    members: User[];
-};
 
 export default function HouseCard({
     user,
@@ -19,7 +14,7 @@ export default function HouseCard({
     onLeftHouse,
     onJoinHouse,
     onCreateHouse,
-    invitationCode,
+    invitation,
     isLoading,
 
     code,
@@ -33,7 +28,7 @@ export default function HouseCard({
     onLeftHouse: () => void;
     onJoinHouse: () => void;
     onCreateHouse: () => void;
-    invitationCode: string | null;
+    invitation: HouseInvitation | null;
     isLoading: boolean;
 
     code: string;
@@ -56,7 +51,7 @@ export default function HouseCard({
     }, [location.key, location.hash, houseStatus]);
 
     useEffect(() => {
-        if (!user) {
+        if (!user?.house_id) {
             setHouse(null);
             setHouseStatus("idle");
             return;
@@ -113,15 +108,20 @@ export default function HouseCard({
                     </p>
                     <div className="flex flex-col md:flex-row w-full gap-4 mt-4">
                         <div className="form-control flex flex-col flex-1/2">
-                            <label className="label">
-                                <span className="label-text">Code de la maison</span>
+                            <label className="label" htmlFor="house-code">
+                                <span className="label-text">Code d’invitation</span>
                             </label>
                             <input
                                 type="text"
-                                placeholder="Entrez le code de la maison"
+                                id="house-code"
+                                autoComplete="off"
+                                autoCapitalize="none"
+                                autoCorrect="off"
+                                spellCheck={false}
+                                placeholder="9 lettres ou chiffres"
                                 className="input input-bordered w-full"
                                 value={code}
-                                onChange={(e) => onChangeCode(e.target.value)}
+                                onChange={(e) => onChangeCode(e.target.value.trim())}
                             />
                         </div>
                         <div className="form-control flex flex-col flex-1/2">
@@ -141,7 +141,7 @@ export default function HouseCard({
                         <button
                             className="btn btn-primary flex-1/2"
                             onClick={onJoinHouse}
-                            disabled={!code || isLoading}
+                            disabled={!validInvitation(code) || isLoading}
                         >
                             {isLoading && (
                                 <span className="loading loading-spinner loading-xs" />
@@ -199,11 +199,6 @@ export default function HouseCard({
                                     {capitalizeAllWords(
                                         `${member.first_name} ${member.last_name}`.trim(),
                                     ) || "Utilisateur"}{" "}
-                                    {member.email && (
-                                        <span className="mx-1 opacity-70 italic">
-                                            {member.email}
-                                        </span>
-                                    )}
                                     {member.privileges === "owner" && (
                                         <span className="badge badge-primary badge-sm">
                                             Propriétaire
@@ -231,29 +226,52 @@ export default function HouseCard({
                                 {isLoading && (
                                     <span className="loading loading-spinner loading-xs" />
                                 )}
-                                Générer une invitation
+                                {invitation ? "Renouveler le code" : "Générer une invitation"}
                             </button>
                         </div>
-                        {invitationCode && (
-                            <div className="alert alert-info mt-4 flex justify-between items-center">
-                                <span>
-                                    Code d'invitation: <strong>{invitationCode}</strong>
-                                </span>
-                                <button
-                                    className="btn btn-sm btn-info border-0"
-                                    onClick={() =>
-                                        navigator.clipboard.writeText(invitationCode)
-                                    }
-                                    title="Copier le code"
-                                    disabled={isLoading}
-                                >
-                                    <Copy size={18} />
-                                </button>
-                            </div>
+                        <p className="text-sm text-base-content/70">
+                            Un code par personne, valable 24 h. Un nouveau code remplace le précédent pour toute la maison.
+                        </p>
+                        {invitation && (
+                            <InvitationPanel key={invitation.invitation_code} invitation={invitation} />
                         )}
                     </div>
                 )}
             </div>
         );
     }
+}
+
+export function InvitationPanel({ invitation }: { invitation: HouseInvitation }) {
+    const [feedback, setFeedback] = useState("");
+    const expires = new Date(invitation.expires_at);
+
+    async function copy() {
+        try {
+            await navigator.clipboard.writeText(invitation.invitation_code);
+            setFeedback("Code copié");
+        } catch {
+            setFeedback("Sélectionne le code pour le copier manuellement.");
+        }
+    }
+
+    return (
+        <div className="mt-2 rounded-2xl border border-primary/15 bg-primary/5 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <strong className="select-all font-mono text-lg tracking-wider text-primary">
+                    {invitation.invitation_code}
+                </strong>
+                <button type="button" className="btn btn-sm btn-primary" onClick={copy}>
+                    <Copy size={16} aria-hidden="true" /> Copier
+                </button>
+            </div>
+            <p className="mt-2 text-sm">
+                À utiliser une seule fois avant le{" "}
+                <time dateTime={invitation.expires_at}>
+                    {expires.toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}
+                </time>.
+            </p>
+            <p role="status" className="text-sm font-medium">{feedback}</p>
+        </div>
+    );
 }

@@ -29,9 +29,9 @@ NestBoard réunit les courses et le contenu des frigos de la maison. Chacun util
 
 Sur l’accueil, la carte **Maison** permet de choisir ton point de départ.
 
-- **Quelqu’un utilise déjà NestBoard chez toi ?** Demande-lui de choisir **Générer une invitation**. Ouvre **Rejoindre une maison**, saisis le code de neuf caractères puis confirme. Utilise le code le plus récent, une nouvelle invitation remplace la précédente.
-- **Tu démarres pour le foyer ?** Choisis **Créer une maison**, donne-lui un nom puis invite les autres membres. Transmets le code en privé.
-- **Tu changes de foyer ?** Vérifie la maison affichée avant de choisir **Quitter la maison**. Tu perdras l’accès à ses listes et à son stock. Le catalogue reste associé à cette maison. Pour changer de téléphone, il suffit de te reconnecter.
+- **Quelqu’un utilise déjà NestBoard chez toi ?** Demande-lui de choisir **Générer une invitation**. Ouvre **Rejoindre une maison**, saisis le code de neuf caractères puis confirme. Respecte les majuscules et les minuscules. Le code est valable **24 h pour une seule personne**. Si le code a expiré ou a déjà servi, demande un nouveau code.
+- **Tu démarres pour le foyer ?** Choisis **Créer une maison**, donne-lui un nom puis invite les autres membres. Transmets le code en privé. Attends que la personne ait rejoint la maison avant de générer le suivant. Chaque nouveau code remplace le précédent pour tout le foyer.
+- **Tu changes de foyer ?** Vérifie la maison affichée avant de choisir **Quitter la maison**. Tu perdras l’accès à ses listes et à son stock. Le catalogue reste associé à cette maison. Tout départ annule aussi le code en attente. Pour changer de téléphone, il suffit de te reconnecter.
 
 Les cartes **Courses** et **Frigo** te ramènent à la liste et aux produits qui demandent ton attention. Sur téléphone, elles passent avant la carte de la maison.
 
